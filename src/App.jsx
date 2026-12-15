@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { createClient } from "@supabase/supabase-js";
 import { AU_SUBURBS, AU_SUBURB_LIST } from "./auSuburbs";
-import { getLang, setLang } from "./i18n.js";
+import { getLang, setLang, hasChosenLang } from "./i18n.js";
 
 const SUPABASE_URL = "https://xvvjruoeggohktflwnak.supabase.co";
 const SUPABASE_ANON = "sb_publishable_Q-vS4CYYvQSsGp0rN8OhwQ_wyDXAC6p";
@@ -40,6 +40,42 @@ async function sendEmail(type, to, data={}) {
       body: JSON.stringify({ type, to, data }),
     });
   } catch(e){ /* email is best-effort; never break the action */ }
+}
+
+// Calls the abaa-jobs Edge Function (calendar sync, phone notifications) with the member's login
+async function callJobs(action, body={}) {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/abaa-jobs`, {
+      method: "POST",
+      headers: { "Content-Type":"application/json", "Authorization":`Bearer ${session?.access_token||SUPABASE_ANON}`, "apikey":SUPABASE_ANON },
+      body: JSON.stringify({ action, ...body }),
+    });
+    const json = await res.json().catch(()=>({}));
+    if(!res.ok) return { error: json.error || "Something went wrong" };
+    return json;
+  } catch(e){ return { error: "You're offline — please try again" }; }
+}
+
+// Keep a calendar entry in step with a booking (no-op if nobody connected Google Calendar)
+function syncBookingCalendar(bookingId){ if(bookingId) callJobs("calendar_sync", { booking_id: bookingId }); }
+
+// Live updates: refresh instantly when the database changes (Supabase Realtime),
+// with a slow safety-net check, and no checking at all while the app is in the background.
+function startLive(key, subs, refresh, { fast=4000, slow=30000 }={}){
+  let live=false, stopped=false, timer=null, pending=null, ch=null;
+  const run=()=>{ if(stopped||document.hidden) return; refresh(); };
+  const soon=()=>{ clearTimeout(pending); pending=setTimeout(run,200); };
+  const schedule=()=>{ clearInterval(timer); timer=setInterval(run, live?slow:fast); };
+  try {
+    ch=supabase.channel(`${key}-${Math.random().toString(36).slice(2,8)}`);
+    subs.forEach(sub=>ch.on("postgres_changes",{event:"*",schema:"public",table:sub.table,...(sub.filter?{filter:sub.filter}:{})},soon));
+    ch.subscribe(status=>{ const was=live; live=status==="SUBSCRIBED"; if(was!==live) schedule(); });
+  } catch(e){}
+  schedule();
+  const onVis=()=>{ if(!document.hidden) run(); };
+  document.addEventListener("visibilitychange",onVis);
+  return ()=>{ stopped=true; clearInterval(timer); clearTimeout(pending); document.removeEventListener("visibilitychange",onVis); try{ if(ch) supabase.removeChannel(ch); }catch(e){} };
 }
 const INDUSTRIES = ["FinTech","HealthTech","EdTech","Climate","Web3","E-commerce","SaaS","Consumer","DeepTech","Other"];
 const PARTNER_ROLES = ["Business Partner","Co-Founder","Technical Partner","Marketing Partner","Operations Partner","Sales Partner","Investor","Advisor","Mentor","Contractor","Employee"];
@@ -327,7 +363,7 @@ function AddressAutocomplete({ value, onChange, placeholder }) {
           {results.map((item,i)=>(
             <button key={i} onMouseDown={()=>pick(item)}
               className="w-full text-left px-4 py-2.5 text-sm text-white/80 hover:bg-white/10 transition-colors border-b last:border-0" style={{borderColor:BORDER}}>
-              📍 {item.display_name}
+              <Ic e="📍"/> {item.display_name}
             </button>
           ))}
         </div>
@@ -342,7 +378,7 @@ function Av({ name, url, color, size="md", ring=false }) {
   const base = `${sz[size]} rounded-full flex items-center justify-center font-bold flex-shrink-0 overflow-hidden`;
   const ringStyle = ring ? {padding:"2px",background:`linear-gradient(135deg,${c},#ec4899,#f59e0b)`} : {};
   const inner = url
-    ? <img src={url} alt="" className="w-full h-full object-cover rounded-full"/>
+    ? <img loading="lazy" decoding="async" src={url} alt="" className="w-full h-full object-cover rounded-full"/>
     : <div className="w-full h-full rounded-full flex items-center justify-center font-bold" style={{background:`linear-gradient(135deg,${c}cc,${c}66)`,color:"#fff",fontSize:"inherit"}}>{initials(name)}</div>;
   return (
     <div className={`${base} ${ring?"p-0.5":""}`} style={ring?ringStyle:{background:c+"22"}}>
@@ -396,6 +432,86 @@ function SkillChip({ label }) {
     <span className="px-3 py-1 rounded-full text-xs font-medium" style={{background:"rgba(124,111,224,0.15)",color:"#a78bfa",border:"1px solid rgba(124,111,224,0.25)"}}>
       {label}
     </span>
+  );
+}
+
+// ═══ Line icons (one consistent, high-end set instead of mixed emojis) ═══
+const ICONS = {
+  calendar: <><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></>,
+  pin: <><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></>,
+  clock: <><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3.2 2"/></>,
+  users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,
+  user: <><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></>,
+  message: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>,
+  camera: <><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></>,
+  mail: <><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m22 7-10 6L2 7"/></>,
+  phone: <><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></>,
+  card: <><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></>,
+  link: <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></>,
+  handshake: <><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M19 8v6M22 11h-6"/></>,
+  star: <path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>,
+  bell: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></>,
+  globe: <><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5a14.5 14.5 0 0 1 0 19M12 2.5a14.5 14.5 0 0 0 0 19"/></>,
+  sparkles: <><path d="M12 3l1.9 5.8L20 10.7l-6.1 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9z"/><path d="M19 3v4M17 5h4"/></>,
+  ban: <><circle cx="12" cy="12" r="9.5"/><path d="m5.3 5.3 13.4 13.4"/></>,
+  save: <><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></>,
+  rocket: <><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></>,
+  ticket: <><path d="M2 9a3 3 0 0 0 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 0 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/></>,
+  search: <><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.3-4.3"/></>,
+  clipboard: <><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></>,
+  eye: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></>,
+  compass: <><circle cx="12" cy="12" r="9.5"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/></>,
+  lock: <><rect x="3.5" y="11" width="17" height="11" rx="2.5"/><path d="M7.5 11V7a4.5 4.5 0 0 1 9 0v4"/></>,
+  checkCircle: <><circle cx="12" cy="12" r="9.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/></>,
+  smile: <><circle cx="12" cy="12" r="9.5"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01"/></>,
+  paperclip: <path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.6 5.7l-8.6 8.5a2 2 0 0 1-2.8-2.8l8.5-8.5"/>,
+  thumbsUp: <><path d="M7 10v12"/><path d="M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9Z"/></>,
+  alert: <><path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4M12 17h.01"/></>,
+  gift: <><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></>,
+  bookmark: <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>,
+  image: <><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></>,
+  grad: <><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></>,
+  megaphone: <><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></>,
+  video: <><path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2.5"/></>,
+  flag: <><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></>,
+  sliders: <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>,
+  briefcase: <><rect x="2" y="7" width="20" height="14" rx="2.5"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></>,
+  building: <><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/></>,
+  bulb: <><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6M10 22h4"/></>,
+  trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.7V17c0 .6-.5 1-1 1.2C7.9 18.8 7 20.2 7 22M14 14.7V17c0 .6.5 1 1 1.2 1.1.6 2 2 2 3.8"/><path d="M18 2H6v7a6 6 0 0 0 12 0z"/></>,
+  flame: <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4.1 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>,
+  edit: <><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></>,
+  trash: <><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></>,
+  share: <><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4M12 2v13"/></>,
+  download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></>,
+  target: <><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5"/></>,
+  chart: <path d="M3 3v18h18M7 15l4-4 3 3 5-6"/>,
+  send: <path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/>,
+  coffee: <><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></>,
+  bag: <><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></>,
+  heart: <path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>,
+  qr: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></>,
+  inbox: <><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/></>,
+  dot: null,
+};
+// Which emoji each icon replaces
+const EMOJI_ICON = {
+  "📅":"calendar","🗓":"calendar","🗓️":"calendar","📆":"calendar","📍":"pin","🕐":"clock","⏰":"clock","⏱":"clock","⏱️":"clock","👥":"users","👤":"user",
+  "💬":"message","📷":"camera","📸":"camera","📧":"mail","✉️":"mail","📨":"send","📱":"phone","💳":"card","📇":"card","🔗":"link","🤝":"handshake",
+  "⭐":"star","🌟":"star","🔔":"bell","🌐":"globe","✨":"sparkles","🎉":"sparkles","🚫":"ban","💾":"save","🚀":"rocket","📈":"chart","📊":"chart",
+  "🎟️":"ticket","🎟":"ticket","🎫":"ticket","🔍":"search","🔎":"search","📋":"clipboard","👁":"eye","👁️":"eye","🧭":"compass","🔒":"lock","✅":"checkCircle",
+  "👋":"smile","📎":"paperclip","👍":"thumbsUp","⚠️":"alert","⚠":"alert","🎁":"gift","🔖":"bookmark","🖼":"image","🖼️":"image","🎓":"grad","📣":"megaphone","📢":"megaphone",
+  "🎥":"video","📹":"video","⚐":"flag","🚩":"flag","⚙":"sliders","⚙️":"sliders","💼":"briefcase","🏢":"building","💡":"bulb","🏆":"trophy","🔥":"flame","📝":"edit","✏️":"edit",
+  "🗑":"trash","🗑️":"trash","📤":"share","📥":"download","⬇️":"download","🎯":"target","☕":"coffee","🛍":"bag","🛍️":"bag","❤️":"heart","💜":"heart","📭":"inbox","📬":"inbox",
+};
+function Ic({ n, e, size, className="", style }){
+  const name=n||EMOJI_ICON[e];
+  if(name==="dot"||e==="🟢") return <span className={`inline-block rounded-full align-middle ${className}`} style={{width:"0.55em",height:"0.55em",background:"#34d399",boxShadow:"0 0 6px #34d399",...style}}/>;
+  const body=ICONS[name];
+  if(!body) return e?<span className={className} style={style}>{e}</span>:null;
+  return (
+    <svg viewBox="0 0 24 24" width={size||"1.05em"} height={size||"1.05em"} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+      className={`inline-block flex-shrink-0 ${className}`} style={{verticalAlign:"-0.15em",...style}} aria-hidden="true">{body}</svg>
   );
 }
 
@@ -631,9 +747,9 @@ function ChatModal({ matchId, other, me, myProfile, onClose }) {
     markRead();
     supabase.from("match_requests").select("project_context").eq("id",matchId).maybeSingle()
       .then(({data})=>setProjectContext(data?.project_context||null)).catch(()=>{});
-    const iv=setInterval(()=>{ fetchMsgs(false); markRead(); },3000);
+    const stop=startLive(`chat-${matchId}`,[{table:"messages",filter:`match_id=eq.${matchId}`}],()=>{ fetchMsgs(false); markRead(); },{fast:4000,slow:8000});
     inputRef.current?.focus();
-    return ()=>clearInterval(iv);
+    return stop;
   },[matchId]);
   useEffect(()=>{ bottomRef.current?.scrollIntoView({behavior:"smooth"}); },[msgs]);
 
@@ -726,8 +842,8 @@ function ChatModal({ matchId, other, me, myProfile, onClose }) {
             <div className="text-white font-bold truncate">{other?.name}</div>
             <div className="text-emerald-400 text-xs">● Connected{projectContext?` · ${projectContext}`:""}</div>
           </div>
-          {other?.id&&<a href={`${window.location.origin}${window.location.pathname}?card=${other.id}`} target="_blank" rel="noreferrer" title="View their digital card" className="px-3 py-1.5 rounded-xl text-xs font-semibold" style={{background:"rgba(255,255,255,0.06)",color:"rgba(255,255,255,0.7)",border:`1px solid ${BORDER}`}}>💳</a>}
-          <button onClick={shareContactCard} title="Share my contact card" className="px-3 py-1.5 rounded-xl text-xs font-semibold" style={{background:"rgba(124,111,224,0.15)",color:"#a78bfa",border:"1px solid rgba(124,111,224,0.3)"}}>📇</button>
+          {other?.id&&<a href={`${window.location.origin}${window.location.pathname}?card=${other.id}`} target="_blank" rel="noreferrer" title="View their digital card" className="px-3 py-1.5 rounded-xl text-xs font-semibold" style={{background:"rgba(255,255,255,0.06)",color:"rgba(255,255,255,0.7)",border:`1px solid ${BORDER}`}}><Ic e="💳"/></a>}
+          <button onClick={shareContactCard} title="Share my contact card" className="px-3 py-1.5 rounded-xl text-xs font-semibold" style={{background:"rgba(124,111,224,0.15)",color:"#a78bfa",border:"1px solid rgba(124,111,224,0.3)"}}><Ic e="📇"/></button>
           <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-white/40 hover:text-white hover:bg-white/10 transition-all">✕</button>
         </div>
 
@@ -745,23 +861,23 @@ function ChatModal({ matchId, other, me, myProfile, onClose }) {
                   <div className="min-w-0">
                     {m.reply_to&&<div className="text-[11px] text-white/35 mb-0.5 px-2 truncate border-l-2 pl-2" style={{borderColor:"#7c6fe0"}}>↩ {m.reply_to}</div>}
                     {m.unsent?(
-                      <div className="px-4 py-2.5 rounded-2xl text-sm italic text-white/30" style={{border:`1px dashed ${BORDER}`}}>🚫 Message unsent</div>
+                      <div className="px-4 py-2.5 rounded-2xl text-sm italic text-white/30" style={{border:`1px dashed ${BORDER}`}}><Ic e="🚫"/> Message unsent</div>
                     ):card?(
                       <div className="px-4 py-3 rounded-2xl" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,minWidth:"200px"}}>
-                        <div className="text-white/40 text-[10px] uppercase tracking-wide mb-1">📇 Contact Card</div>
+                        <div className="text-white/40 text-[10px] uppercase tracking-wide mb-1"><Ic e="📇"/> Contact Card</div>
                         <div className="text-white font-bold text-sm">{card.name}</div>
                         {card.business&&<div className="text-white/60 text-xs">{card.business}</div>}
                         <div className="mt-1 space-y-0.5 text-white/55 text-xs">
-                          {card.mobile&&<div>📱 {card.mobile}</div>}
-                          {card.email&&<div>📧 {card.email}</div>}
-                          {card.whatsapp&&<div>💬 {card.whatsapp}</div>}
-                          {card.wechat&&<div>🟢 WeChat: {card.wechat}</div>}
-                          {card.linkedin&&<div className="truncate">🔗 LinkedIn</div>}
+                          {card.mobile&&<div><Ic e="📱"/> {card.mobile}</div>}
+                          {card.email&&<div><Ic e="📧"/> {card.email}</div>}
+                          {card.whatsapp&&<div><Ic e="💬"/> {card.whatsapp}</div>}
+                          {card.wechat&&<div><Ic e="🟢"/> WeChat: {card.wechat}</div>}
+                          {card.linkedin&&<div className="truncate"><Ic e="🔗"/> LinkedIn</div>}
                         </div>
-                        <button onClick={()=>saveContact(card)} className="w-full mt-2 py-1.5 rounded-xl text-xs font-semibold text-white" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>💾 Save Contact</button>
+                        <button onClick={()=>saveContact(card)} className="w-full mt-2 py-1.5 rounded-xl text-xs font-semibold text-white" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}><Ic e="💾"/> Save Contact</button>
                       </div>
                     ):m.image_url?(
-                      <img src={m.image_url} alt="" className="rounded-2xl max-w-full" style={{maxHeight:"240px",border:`1px solid ${BORDER}`}}/>
+                      <img loading="lazy" decoding="async" src={m.image_url} alt="" className="rounded-2xl max-w-full" style={{maxHeight:"240px",border:`1px solid ${BORDER}`}}/>
                     ):(
                       <div onClick={()=>setMenuFor(menuFor===m.id?null:m.id)} className={`px-4 py-2.5 rounded-2xl text-sm cursor-pointer ${m.content==="👍"?"text-2xl":""} ${isMe?"rounded-tr-sm":"rounded-tl-sm"}`}
                         style={isMe?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.07)",border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.85)"}}>
@@ -774,7 +890,7 @@ function ChatModal({ matchId, other, me, myProfile, onClose }) {
                     {menuFor===m.id&&!m.unsent&&(
                       <div className={`flex gap-2 mt-1 ${isMe?"justify-end":"justify-start"}`}>
                         <button onClick={()=>{setReplyTo(m);setMenuFor(null);inputRef.current?.focus();}} className="text-xs px-2 py-1 rounded-lg text-white/60" style={{background:"rgba(255,255,255,0.06)"}}>↩ Reply</button>
-                        {isMe&&<button onClick={()=>unsend(m.id)} className="text-xs px-2 py-1 rounded-lg text-red-400" style={{background:"rgba(239,68,68,0.1)"}}>🚫 Unsend</button>}
+                        {isMe&&<button onClick={()=>unsend(m.id)} className="text-xs px-2 py-1 rounded-lg text-red-400" style={{background:"rgba(239,68,68,0.1)"}}><Ic e="🚫"/> Unsend</button>}
                       </div>
                     )}
                   </div>
@@ -795,7 +911,7 @@ function ChatModal({ matchId, other, me, myProfile, onClose }) {
 
         {/* Composer */}
         <div className="flex-shrink-0 p-3 flex items-center gap-2" style={{borderTop:`1px solid ${BORDER}`}}>
-          <button onClick={()=>fileRef.current?.click()} className="w-10 h-10 rounded-xl flex items-center justify-center text-white/50 hover:text-white flex-shrink-0" style={{background:"rgba(255,255,255,0.06)"}}>📎</button>
+          <button onClick={()=>fileRef.current?.click()} className="w-10 h-10 rounded-xl flex items-center justify-center text-white/50 hover:text-white flex-shrink-0" style={{background:"rgba(255,255,255,0.06)"}}><Ic e="📎"/></button>
           <input ref={fileRef} type="file" accept="image/*" onChange={sendImage} className="hidden"/>
           <input ref={inputRef} value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==="Enter"&&!e.shiftKey&&send()}
             placeholder="Type a message…"
@@ -803,7 +919,7 @@ function ChatModal({ matchId, other, me, myProfile, onClose }) {
             style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
           {text.trim()
             ? <motion.button onClick={send} disabled={sending} whileTap={{scale:0.93}} className="w-10 h-10 rounded-xl flex items-center justify-center text-white flex-shrink-0" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>↑</motion.button>
-            : <motion.button onClick={sendThumb} whileTap={{scale:0.8}} className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0" style={{background:"rgba(255,255,255,0.06)"}}>👍</motion.button>}
+            : <motion.button onClick={sendThumb} whileTap={{scale:0.8}} className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0" style={{background:"rgba(255,255,255,0.06)"}}><Ic e="👍"/></motion.button>}
         </div>
       </motion.div>
     </motion.div>
@@ -907,7 +1023,7 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
               {editing
                 ? <input value={editForm.role} onChange={e=>setEditForm(f=>({...f,role:e.target.value}))} className="text-white/60 text-sm bg-transparent border-b border-white/20 focus:outline-none w-full mt-0.5"/>
                 : <div className="text-white/60 text-sm mt-0.5">{p.role}</div>}
-              {!editing&&p.location&&<div className="text-white/40 text-xs mt-1">📍 {p.location}</div>}
+              {!editing&&p.location&&<div className="text-white/40 text-xs mt-1"><Ic e="📍"/> {p.location}</div>}
               {editing&&<input value={editForm.location} onChange={e=>setEditForm(f=>({...f,location:e.target.value}))} placeholder="Location" className="text-white/50 text-xs bg-transparent border-b border-white/20 focus:outline-none w-full mt-1"/>}
             </div>
           </div>
@@ -934,7 +1050,7 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
           {/* Mentor office hours */}
           {!editing&&p.is_mentor&&(
             <div className="p-3 rounded-2xl" style={{background:"linear-gradient(135deg,rgba(124,185,232,0.12),rgba(124,111,224,0.06))",border:"1px solid rgba(124,185,232,0.25)"}}>
-              <div className="text-[#7cb9e8] text-xs font-semibold mb-1">🧭 Mentor · offers free office hours</div>
+              <div className="text-[#7cb9e8] text-xs font-semibold mb-1"><Ic e="🧭"/> Mentor · offers free office hours</div>
               {p.mentor_topics&&<div className="text-white/65 text-xs leading-relaxed">{p.mentor_topics}</div>}
             </div>
           )}
@@ -942,7 +1058,7 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
           {/* Project */}
           {(p.project_name||p.project_pitch)&&(
             <div className="p-3 rounded-2xl space-y-1.5" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
-              <div className="text-white/40 text-xs font-semibold">🚀 Project</div>
+              <div className="text-white/40 text-xs font-semibold"><Ic e="🚀"/> Project</div>
               {p.project_name&&<div className="text-white font-semibold text-sm">{p.project_name}</div>}
               {p.project_pitch&&<div className="text-white/55 text-xs leading-relaxed">{p.project_pitch}</div>}
               {p.project_industry&&<SkillChip label={p.project_industry}/>}
@@ -960,9 +1076,9 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
           {/* Social links — always visible */}
           {(p.linkedin_url||p.website_url||p.whatsapp)&&(
             <div className="flex flex-wrap gap-2">
-              {p.linkedin_url&&<a href={p.linkedin_url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-semibold" style={{background:"rgba(10,102,194,0.2)",color:"#60a5fa",border:"1px solid rgba(10,102,194,0.3)"}}>🔗 LinkedIn</a>}
-              {p.website_url&&<a href={p.website_url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-semibold" style={{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}>🌐 Website</a>}
-              {p.whatsapp&&<a href={`https://wa.me/${p.whatsapp.replace(/[^0-9]/g,"")}`} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-semibold" style={{background:"rgba(37,211,102,0.15)",color:"#4ade80",border:"1px solid rgba(37,211,102,0.3)"}}>💬 WhatsApp</a>}
+              {p.linkedin_url&&<a href={p.linkedin_url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-semibold" style={{background:"rgba(10,102,194,0.2)",color:"#60a5fa",border:"1px solid rgba(10,102,194,0.3)"}}><Ic e="🔗"/> LinkedIn</a>}
+              {p.website_url&&<a href={p.website_url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-semibold" style={{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}><Ic e="🌐"/> Website</a>}
+              {p.whatsapp&&<a href={`https://wa.me/${p.whatsapp.replace(/[^0-9]/g,"")}`} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-semibold" style={{background:"rgba(37,211,102,0.15)",color:"#4ade80",border:"1px solid rgba(37,211,102,0.3)"}}><Ic e="💬"/> WhatsApp</a>}
             </div>
           )}
 
@@ -971,19 +1087,19 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
             <div className="text-white/35 text-xs uppercase tracking-wider font-semibold mb-2">Contact Details</div>
             {(isAccepted || p.id===user?.id || isAdmin) ? (
               <>
-                <div className="text-sm text-white/70">📧 {p.email}</div>
-                {p.mobile&&<div className="text-sm text-white/70">📱 {p.mobile}</div>}
-                {p.whatsapp&&<div className="text-sm text-white/70">💬 {p.whatsapp}</div>}
+                <div className="text-sm text-white/70"><Ic e="📧"/> {p.email}</div>
+                {p.mobile&&<div className="text-sm text-white/70"><Ic e="📱"/> {p.mobile}</div>}
+                {p.whatsapp&&<div className="text-sm text-white/70"><Ic e="💬"/> {p.whatsapp}</div>}
                 <div className="text-emerald-400 text-xs mt-1">
                   {p.id===user?.id ? "This is your own profile" : (isAccepted ? "✓ Connected — contact revealed" : "★ Visible to you as an admin")}
                 </div>
               </>
             ) : (
               <>
-                <div className="select-none" style={{filter:"blur(5px)",color:"rgba(255,255,255,0.5)",fontSize:"14px"}}>📧 user@example.com</div>
-                <div className="select-none" style={{filter:"blur(5px)",color:"rgba(255,255,255,0.5)",fontSize:"14px"}}>📱 +61 4XX XXX XXX</div>
+                <div className="select-none" style={{filter:"blur(5px)",color:"rgba(255,255,255,0.5)",fontSize:"14px"}}><Ic e="📧"/> user@example.com</div>
+                <div className="select-none" style={{filter:"blur(5px)",color:"rgba(255,255,255,0.5)",fontSize:"14px"}}><Ic e="📱"/> +61 4XX XXX XXX</div>
                 <div className="absolute inset-0 flex items-center justify-center rounded-2xl" style={{background:"rgba(15,19,32,0.6)"}}>
-                  <span className="text-white/50 text-xs font-semibold px-3 py-1.5 rounded-full" style={{background:"rgba(255,255,255,0.08)",border:`1px solid ${BORDER}`}}>🔒 Connect to reveal</span>
+                  <span className="text-white/50 text-xs font-semibold px-3 py-1.5 rounded-full" style={{background:"rgba(255,255,255,0.08)",border:`1px solid ${BORDER}`}}><Ic e="🔒"/> Connect to reveal</span>
                 </div>
               </>
             )}
@@ -992,7 +1108,7 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
           {/* Admin controls */}
           {isAdmin&&!isDemo&&(
             <div className="p-3 rounded-2xl space-y-2" style={{background:"rgba(124,111,224,0.08)",border:"1px solid rgba(124,111,224,0.2)"}}>
-              <div className="text-purple-400 text-xs font-semibold uppercase tracking-wider">⭐ Admin Controls</div>
+              <div className="text-purple-400 text-xs font-semibold uppercase tracking-wider"><Ic e="⭐"/> Admin Controls</div>
               <div className="flex gap-2">
                 <OutlineBtn onClick={toggleAdminStatus} small className="flex-1">{p.is_admin?"Remove Admin":"⭐ Make Admin"}</OutlineBtn>
                 <OutlineBtn onClick={toggleApprovalStatus} small className="flex-1">{p.is_approved?"Revoke Access":"✓ Approve"}</OutlineBtn>
@@ -1018,20 +1134,20 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
               </div>
             </div>
           ) : onRequest ? (
-            <PrimaryBtn onClick={()=>{onRequest(p);onClose();}} className="w-full">🤝 Send Partnership Request</PrimaryBtn>
+            <PrimaryBtn onClick={()=>{onRequest(p);onClose();}} className="w-full"><Ic e="🤝"/> Send Partnership Request</PrimaryBtn>
           ) : null}
 
           {/* View digital business card — available to connected members */}
           {isAccepted&&!isDemo&&(
             <a href={`${window.location.origin}${window.location.pathname}?card=${p.id}`} target="_blank" rel="noreferrer"
               className="block w-full text-center py-3 rounded-2xl text-white font-semibold" style={{background:"rgba(255,255,255,0.08)",border:`1px solid ${BORDER}`}}>
-              💳 View {p.name?.split(" ")[0]||"their"}'s Digital Card
+              <Ic e="💳"/> View {p.name?.split(" ")[0]||"their"}'s Digital Card
             </a>
           )}
 
           {/* Book a meeting (if host enabled bookings) */}
           {p.booking_enabled&&!isDemo&&p.id!==user?.id&&(
-            <button onClick={()=>setShowBooking(true)} className="w-full py-3 rounded-2xl text-white font-bold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>📅 Book a meeting</button>
+            <button onClick={()=>setShowBooking(true)} className="w-full py-3 rounded-2xl text-white font-bold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}><Ic e="📅"/> Book a meeting</button>
           )}
           {showBooking&&<BookingModal host={p} onClose={()=>setShowBooking(false)}/>}
 
@@ -1044,14 +1160,14 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
                 showToast(`${p.name} blocked`); onClose();
               }catch(e){ showToast(e.message||"Could not block","error"); }
             }} className="w-full text-center text-white/25 hover:text-red-400/70 text-xs transition-colors py-1">
-              🚫 Block this person
+              <Ic e="🚫"/> Block this person
             </button>
           )}
 
           {/* Report (real profiles, not self, not demo) */}
           {user&&!isDemo&&p.id!==user.id&&(
             <button onClick={reportUser} className="w-full text-center text-white/25 hover:text-red-400/70 text-xs transition-colors py-1">
-              ⚐ Report this profile
+              <Ic e="⚐"/> Report this profile
             </button>
           )}
 
@@ -1092,7 +1208,9 @@ function SkeletonList({ n=3 }){
 function EmptyState({ emoji="✨", title, body, actionLabel, onAction }){
   return (
     <div className="text-center py-10 px-6">
-      <div className="text-4xl mb-3 abaa-float">{emoji}</div>
+      {EMOJI_ICON[emoji]
+        ? <div className="w-14 h-14 mx-auto mb-4 rounded-2xl flex items-center justify-center text-[#c4b5fd] abaa-float" style={{background:"linear-gradient(135deg,rgba(124,111,224,0.2),rgba(124,185,232,0.08))",border:"1px solid rgba(167,139,250,0.25)"}}><Ic e={emoji} size={26}/></div>
+        : <div className="text-4xl mb-3 abaa-float">{emoji}</div>}
       <div className="text-white font-semibold text-sm mb-1">{title}</div>
       {body&&<div className="text-white/40 text-xs mb-4 max-w-xs mx-auto leading-relaxed">{body}</div>}
       {actionLabel&&onAction&&(
@@ -1116,7 +1234,7 @@ function OfflineBanner(){
   return (
     <div className="fixed top-0 left-0 right-0 z-[200] py-2 text-center text-xs font-semibold text-white"
       style={{background:"linear-gradient(90deg,#f59e0b,#ef4444)"}}>
-      ⚠️ You're offline — changes will retry when you reconnect
+      <Ic e="⚠️"/> You're offline — changes will retry when you reconnect
     </div>
   );
 }
@@ -1149,7 +1267,7 @@ function OnboardingChecklist({ profile, connectionCount, eventCount, onGo, onDis
     <Card className="p-4" style={{border:"1px solid rgba(167,139,250,0.3)",background:"linear-gradient(135deg,rgba(124,111,224,0.12),rgba(167,139,250,0.04))"}}>
       <div className="flex items-start justify-between mb-2">
         <div>
-          <div className="text-white font-bold text-sm">🚀 Get set up</div>
+          <div className="text-white font-bold text-sm"><Ic e="🚀"/> Get set up</div>
           <div className="text-white/45 text-xs">{done} of {steps.length} steps done</div>
         </div>
         <button onClick={onDismiss} className="text-white/25 text-xs px-1">✕</button>
@@ -1190,7 +1308,7 @@ function NotificationCenter({ user, notif, onClose, onGo }){
       <motion.div initial={{y:-20,opacity:0}} animate={{y:0,opacity:1}}
         className="w-full max-w-sm rounded-3xl overflow-hidden" style={{background:"#0f1320",border:`1px solid ${BORDER}`}}>
         <div className="flex items-center justify-between p-4" style={{borderBottom:`1px solid ${BORDER}`}}>
-          <div className="text-white font-bold text-sm">🔔 Notifications</div>
+          <div className="text-white font-bold text-sm"><Ic e="🔔"/> Notifications</div>
           <button onClick={onClose} className="text-white/40 text-lg px-1">✕</button>
         </div>
         <div className="p-3 space-y-2 max-h-[60vh] overflow-y-auto">
@@ -1280,7 +1398,7 @@ function GlobalSearch({ user, onClose, onOpenProfile, onGoTab }){
                 <button key={p.id} onClick={()=>{onGoTab("projects");onClose();}}
                   className="w-full p-2.5 rounded-2xl text-left hover:bg-white/5"
                   style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
-                  <div className="text-white text-xs font-semibold truncate">🚀 {p.project_name}</div>
+                  <div className="text-white text-xs font-semibold truncate"><Ic e="🚀"/> {p.project_name}</div>
                   <div className="text-white/40 text-[11px] truncate">{p.project_pitch}</div>
                 </button>
               ))}</div>
@@ -1293,7 +1411,7 @@ function GlobalSearch({ user, onClose, onOpenProfile, onGoTab }){
                 <button key={e.id} onClick={()=>{onGoTab("events");onClose();}}
                   className="w-full p-2.5 rounded-2xl text-left hover:bg-white/5"
                   style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
-                  <div className="text-white text-xs font-semibold truncate">🎟️ {e.title}</div>
+                  <div className="text-white text-xs font-semibold truncate"><Ic e="🎟️"/> {e.title}</div>
                   <div className="text-white/40 text-[11px] truncate">{new Date(e.event_date).toLocaleDateString("en-AU",{day:"numeric",month:"short"})} · {e.location}</div>
                 </button>
               ))}</div>
@@ -1319,7 +1437,7 @@ function ReferralCard({ user, profile, showToast }){
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between mb-1">
-        <div className="text-white font-semibold text-sm">🎁 Invite founders</div>
+        <div className="text-white font-semibold text-sm"><Ic e="🎁"/> Invite founders</div>
         {count!=null&&<div className="text-purple-300 text-xs font-bold">{count} joined</div>}
       </div>
       <div className="text-white/40 text-xs mb-3">
@@ -1373,7 +1491,7 @@ function EventFeedback({ event, user, showToast }){
   return (
     <div className="rounded-2xl p-4" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
       <div className="flex items-center justify-between mb-2">
-        <div className="text-white/70 text-xs font-semibold uppercase tracking-wider">⭐ Event feedback</div>
+        <div className="text-white/70 text-xs font-semibold uppercase tracking-wider"><Ic e="⭐"/> Event feedback</div>
         {avg&&<div className="text-amber-300 text-xs font-bold">{avg} avg</div>}
       </div>
       {isHost ? (
@@ -1385,7 +1503,7 @@ function EventFeedback({ event, user, showToast }){
           <div className="flex gap-1 mb-2">
             {[1,2,3,4,5].map(n=>(
               <button key={n} onClick={()=>setRating(n)} className="text-xl transition-transform"
-                style={{transform:rating>=n?"scale(1.1)":"scale(1)",opacity:rating>=n?1:0.3}}>⭐</button>
+                style={{transform:rating>=n?"scale(1.1)":"scale(1)",opacity:rating>=n?1:0.3}}><Ic e="⭐"/></button>
             ))}
           </div>
           <textarea value={comment} onChange={e=>setComment(e.target.value)} rows={2} placeholder="Any comments for the host? (optional)"
@@ -1431,6 +1549,114 @@ function WhoIMet({ event, attendees, user, profile, isApproved, showToast, max=5
           Connect with all {open.length}
         </button>
       )}
+    </div>
+  );
+}
+
+// ═══ Event photo albums ═══
+// Shrinks a phone photo to max 1600px JPEG before upload (fast on mobile data)
+async function shrinkPhoto(file, max=1600){
+  const url=URL.createObjectURL(file);
+  try {
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
+    const k=Math.min(1, max/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement("canvas"); c.width=Math.round(img.naturalWidth*k); c.height=Math.round(img.naturalHeight*k);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    return await new Promise(res=>c.toBlob(b=>res(b||file),"image/jpeg",0.82));
+  } catch(e){ return file; } finally { URL.revokeObjectURL(url); }
+}
+const photoUrl=(path)=>supabase.storage.from("event-photos").getPublicUrl(path).data.publicUrl;
+
+function EventPhotos({ event, user, canAdd, canManage, showToast }){
+  const [photos,setPhotos]=useState(null);
+  const [setup,setSetup]=useState(false);
+  const [uploading,setUploading]=useState(0);
+  const [view,setView]=useState(null); // index in photos
+  const fileRef=useRef();
+  async function load(){
+    const {data,error}=await supabase.from("event_photos").select("*").eq("event_id",event.id).order("created_at",{ascending:false});
+    if(error){ setSetup(true); setPhotos([]); return; }
+    setPhotos(data||[]);
+  }
+  useEffect(()=>{ load(); },[event.id]);
+  if(setup||(photos&&photos.length===0&&!canAdd)) return null;
+  async function add(files){
+    const list=[...files].filter(f=>f.type.startsWith("image/")||/\.(heic|heif)$/i.test(f.name)).slice(0,20);
+    if(!list.length) return;
+    setUploading(list.length);
+    let ok=0;
+    for(let i=0;i<list.length;i++){
+      try {
+        const blob=await shrinkPhoto(list[i]);
+        const path=`${user.id}/${event.id}/${Date.now()}-${i}.jpg`;
+        const up=await supabase.storage.from("event-photos").upload(path,blob,{contentType:"image/jpeg",upsert:false});
+        if(up.error) throw up.error;
+        const {error}=await supabase.from("event_photos").insert({event_id:event.id,user_id:user.id,path});
+        if(error){ await supabase.storage.from("event-photos").remove([path]); throw error; }
+        ok++;
+      } catch(e){ if(i===0) showToast(e.message||"Upload failed","error"); }
+      setUploading(n=>n-1);
+    }
+    setUploading(0);
+    if(ok) showToast(`${ok} photo${ok===1?"":"s"} added ✓`);
+    load();
+  }
+  async function remove(ph){
+    if(!confirm("Delete this photo?")) return;
+    const {error}=await supabase.from("event_photos").delete().eq("id",ph.id);
+    if(error){ showToast(error.message,"error"); return; }
+    if(ph.user_id===user.id) supabase.storage.from("event-photos").remove([ph.path]).catch(()=>{});
+    setView(null); load();
+  }
+  const cur=view!=null&&photos?photos[view]:null;
+  return (
+    <div className="rounded-2xl p-4 mb-2" style={{background:"rgba(255,255,255,0.03)",border:`1px solid ${BORDER}`}}>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div>
+          <div className="text-white font-semibold text-sm inline-flex items-center gap-2"><Ic n="image" size={15}/>Photos{photos?.length?` (${photos.length})`:""}</div>
+          <div className="text-white/40 text-xs">{canAdd?"Share your photos from the event":"From the people who were there"}</div>
+        </div>
+        {canAdd&&(
+          <>
+            <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={e=>{ add(e.target.files); e.target.value=""; }}/>
+            <button type="button" onClick={()=>fileRef.current?.click()} disabled={uploading>0}
+              className="flex-shrink-0 px-3.5 py-1.5 rounded-full text-[11px] font-bold text-white abaa-gradient" style={{opacity:uploading?0.6:1}}>
+              {uploading?`Uploading ${uploading}…`:"+ Add photos"}
+            </button>
+          </>
+        )}
+      </div>
+      {photos===null ? <div className="grid grid-cols-3 gap-1.5">{[0,1,2].map(i=><div key={i} className="aspect-square rounded-xl animate-pulse" style={{background:"rgba(255,255,255,0.05)"}}/>)}</div>
+        : photos.length===0 ? <button type="button" onClick={()=>fileRef.current?.click()} className="w-full py-6 rounded-xl text-white/35 text-xs" style={{border:"1.5px dashed rgba(255,255,255,0.12)"}}>No photos yet — be the first to add one</button>
+        : (
+          <div className="grid grid-cols-3 gap-1.5">
+            {photos.map((ph,i)=>(
+              <button key={ph.id} type="button" onClick={()=>setView(i)} className="aspect-square rounded-xl overflow-hidden" style={{background:"rgba(255,255,255,0.05)"}}>
+                <img loading="lazy" decoding="async" src={photoUrl(ph.path)} alt="" className="w-full h-full object-cover"/>
+              </button>
+            ))}
+          </div>
+        )}
+      <AnimatePresence>
+        {cur&&(
+          <motion.div key="lightbox" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 !m-0 z-[96] flex flex-col bg-black/95" onClick={e=>e.target===e.currentTarget&&setView(null)}>
+            <div className="flex items-center justify-between p-4">
+              <span className="text-white/50 text-xs">{view+1} / {photos.length}</span>
+              <div className="flex items-center gap-2">
+                <a href={photoUrl(cur.path)} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full text-xs font-semibold text-white/80" style={{background:"rgba(255,255,255,0.1)"}}>Save</a>
+                {(cur.user_id===user?.id||canManage)&&<button type="button" onClick={()=>remove(cur)} className="px-3 py-1.5 rounded-full text-xs font-semibold text-red-300" style={{background:"rgba(239,68,68,0.15)"}}>Delete</button>}
+                <button type="button" onClick={()=>setView(null)} aria-label="Close" className="w-8 h-8 rounded-full flex items-center justify-center text-white/70" style={{background:"rgba(255,255,255,0.1)"}}>✕</button>
+              </div>
+            </div>
+            <div className="flex-1 flex items-center justify-center px-2 min-h-0 relative" onClick={e=>e.target===e.currentTarget&&setView(null)}>
+              <img src={photoUrl(cur.path)} alt="" className="max-w-full max-h-full object-contain rounded-lg"/>
+              {view>0&&<button type="button" onClick={()=>setView(v=>v-1)} aria-label="Previous" className="absolute left-2 w-10 h-10 rounded-full text-white text-xl" style={{background:"rgba(0,0,0,0.5)"}}>‹</button>}
+              {view<photos.length-1&&<button type="button" onClick={()=>setView(v=>v+1)} aria-label="Next" className="absolute right-2 w-10 h-10 rounded-full text-white text-xl" style={{background:"rgba(0,0,0,0.5)"}}>›</button>}
+            </div>
+            <div className="h-8"/>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -1553,7 +1779,7 @@ function SavedSearches({ user, currentFilters, onApply, showToast }){
   return (
     <div className="rounded-2xl p-3" style={{background:"rgba(255,255,255,0.03)",border:`1px solid ${BORDER}`}}>
       <button onClick={()=>setOpen(o=>!o)} className="w-full flex items-center justify-between">
-        <span className="text-white/60 text-xs font-semibold">🔖 Saved searches{items.length>0?` (${items.length})`:""}</span>
+        <span className="text-white/60 text-xs font-semibold"><Ic e="🔖"/> Saved searches{items.length>0?` (${items.length})`:""}</span>
         <span className="text-white/30 text-xs">{open?"▾":"▸"}</span>
       </button>
       {open&&(
@@ -1742,7 +1968,7 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
 
         <div className="p-5 pb-3 flex items-center justify-between" style={{borderBottom:`1px solid ${BORDER}`}}>
           <div>
-            <div className="text-white font-bold">📷 Scan a business card</div>
+            <div className="text-white font-bold"><Ic e="📷"/> Scan a business card</div>
             <div className="text-white/40 text-xs">Save the contact and invite them to connect</div>
           </div>
           <button onClick={onClose} className="text-white/40 text-xl px-2">✕</button>
@@ -1751,16 +1977,16 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
         <div className="p-5 overflow-y-auto flex-1">
           {step==="capture"&&(
             <div className="text-center py-6">
-              <div className="text-5xl mb-4 abaa-float">💳</div>
+              <div className="text-5xl mb-4 abaa-float"><Ic e="💳"/></div>
               <div className="text-white/70 text-sm mb-6">Take a photo of their business card — we'll pull out the details automatically.</div>
               <label className="abaa-gradient block w-full py-3.5 rounded-2xl text-white font-bold cursor-pointer mb-3">
-                📷 Take photo
+                <Ic e="📷"/> Take photo
                 <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden"
                   onChange={e=>handleImage(e.target.files?.[0])}/>
               </label>
               <label className="block w-full py-3 rounded-2xl text-white/70 text-sm font-semibold cursor-pointer"
                 style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>
-                🖼 Choose from gallery
+                <Ic e="🖼"/> Choose from gallery
                 <input type="file" accept="image/*" className="hidden" onChange={e=>handleImage(e.target.files?.[0])}/>
               </label>
               <button onClick={()=>setStep("confirm")} className="text-white/35 text-xs mt-4">or enter details manually</button>
@@ -1769,7 +1995,7 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
 
           {step==="reading"&&(
             <div className="text-center py-12">
-              <div className="text-4xl mb-4 abaa-float">🔍</div>
+              <div className="text-4xl mb-4 abaa-float"><Ic e="🔍"/></div>
               <div className="text-white font-semibold text-sm mb-3">Reading the card…</div>
               <div className="h-1.5 rounded-full mx-auto max-w-xs" style={{background:"rgba(255,255,255,0.08)"}}>
                 <div className="h-full rounded-full transition-all" style={{background:"linear-gradient(90deg,#7c6fe0,#a78bfa)",width:`${progress}%`}}/>
@@ -1799,7 +2025,7 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
 
           {step==="matched"&&existing&&(
             <div className="text-center py-6">
-              <div className="text-4xl mb-3">🎉</div>
+              <div className="text-4xl mb-3"><Ic e="🎉"/></div>
               <div className="text-white font-bold text-lg mb-1">They're already on ABAA!</div>
               <div className="text-white/45 text-sm mb-5">Contact saved. You can connect with them right away.</div>
               <div className="rounded-2xl p-4 mb-5" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>
@@ -1812,14 +2038,14 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
                 </div>
               </div>
               <a href={`${window.location.origin}?connect=${existing.id}`}
-                className="abaa-gradient block w-full py-3.5 rounded-2xl text-white font-bold mb-2">🤝 View profile & connect</a>
+                className="abaa-gradient block w-full py-3.5 rounded-2xl text-white font-bold mb-2"><Ic e="🤝"/> View profile & connect</a>
               <button onClick={onClose} className="w-full py-2.5 text-white/45 text-sm">Done</button>
             </div>
           )}
 
           {step==="done"&&(
             <div className="text-center py-6">
-              <div className="text-4xl mb-3">✅</div>
+              <div className="text-4xl mb-3"><Ic e="✅"/></div>
               <div className="text-white font-bold text-lg mb-1">Contact saved</div>
               <div className="text-white/45 text-sm mb-5">
                 {fields.email
@@ -1827,7 +2053,7 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
                   : <>Saved to your contacts. Add an email next time and we'll send them your details automatically.</>}
               </div>
               <button onClick={()=>{ setFields({name:"",email:"",mobile:"",company:"",title:"",website:"",note:""}); setStep("capture"); }}
-                className="abaa-gradient w-full py-3 rounded-2xl text-white font-bold mb-2">📷 Scan another card</button>
+                className="abaa-gradient w-full py-3 rounded-2xl text-white font-bold mb-2"><Ic e="📷"/> Scan another card</button>
               <button onClick={onClose} className="w-full py-2.5 text-white/45 text-sm">Done</button>
             </div>
           )}
@@ -1869,7 +2095,7 @@ function ScannedContacts({ user, refreshKey }){
     <Card className="p-4">
       <button onClick={()=>setOpen(o=>!o)} className="w-full flex items-center justify-between">
         <div className="text-left">
-          <div className="text-white font-semibold text-sm">💳 Scanned contacts ({items.length})</div>
+          <div className="text-white font-semibold text-sm"><Ic e="💳"/> Scanned contacts ({items.length})</div>
           <div className="text-white/40 text-xs">Cards you've scanned</div>
         </div>
         <span className="text-white/40">{open?"▾":"▸"}</span>
@@ -1891,11 +2117,11 @@ function ScannedContacts({ user, refreshKey }){
               </div>
               <div className="flex gap-2 mt-2">
                 <button onClick={()=>saveVcf(c)} className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold text-white/70"
-                  style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>💾 Save to phone</button>
+                  style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}><Ic e="💾"/> Save to phone</button>
                 {c.matched&&(
                   <a href={`${window.location.origin}?connect=${c.matched.id}`}
                     className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold text-center text-white"
-                    style={{background:"rgba(124,111,224,0.2)",border:"1px solid rgba(167,139,250,0.35)"}}>🤝 Connect</a>
+                    style={{background:"rgba(124,111,224,0.2)",border:"1px solid rgba(167,139,250,0.35)"}}><Ic e="🤝"/> Connect</a>
                 )}
               </div>
             </div>
@@ -2034,25 +2260,45 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
 
   useEffect(()=>{
     if(!user) return;
-    const iv=setInterval(()=>{ loadRequests(); }, 15000);
-    return ()=>clearInterval(iv);
+    return startLive(`reqs-${user.id}`,[{table:"match_requests"}],()=>loadRequests(),{fast:20000,slow:60000});
   // eslint-disable-next-line
   },[user]);
 
   useEffect(()=>{
-    // Load ALL approved profiles (needed so admins appear in Core Members)
-    supabase.from("profiles").select("*").eq("is_approved",true)
-      .then(({data,error})=>{
-        if(!error&&data?.length){
-          setRealProfiles(data);
-          // Deep-link: open the scanned person's profile so the user can connect
-          if(connectId && !connectOpenedRef.current){
-            const target=data.find(p=>p.id===connectId);
-            if(target){ connectOpenedRef.current=true; setSelectedProfile(target); }
-          }
+    // Load approved profiles: the 40 newest first so the screen fills straight away,
+    // then everyone else in the background (search and filters need the full list).
+    let alive=true;
+    const applyRows=(data)=>{
+      if(!alive||!data?.length) return;
+      setRealProfiles(data);
+      // Deep-link: open the scanned person's profile so the user can connect
+      if(connectId && !connectOpenedRef.current){
+        const target=data.find(p=>p.id===connectId);
+        if(target){ connectOpenedRef.current=true; setSelectedProfile(target); }
+      }
+    };
+    (async()=>{
+      try {
+        const first=await supabase.from("profiles").select("*").eq("is_approved",true).order("created_at",{ascending:false}).range(0,39);
+        if(first.error) throw first.error;
+        applyRows(first.data);
+        if((first.data||[]).length<40) return;
+        const all=[...first.data];
+        for(let from=40; alive; from+=200){
+          const {data,error}=await supabase.from("profiles").select("*").eq("is_approved",true).order("created_at",{ascending:false}).range(from,from+199);
+          if(error||!data?.length) break;
+          all.push(...data);
+          applyRows([...all]);
+          if(data.length<200) break;
         }
-      }).catch(()=>{});
+      } catch(e){
+        // Fallback: the original single request
+        const {data,error}=await supabase.from("profiles").select("*").eq("is_approved",true);
+        if(!error) applyRows(data);
+      }
+    })();
     loadRequests();
+    return ()=>{ alive=false; };
   },[user]);
 
   const myId = user?.id;
@@ -2252,7 +2498,7 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
           <button onClick={()=>setShowFilters(!showFilters)}
             className="w-12 h-12 rounded-2xl flex items-center justify-center text-lg flex-shrink-0 transition-all"
             style={showFilters||filterIndustry||filterRole?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}:{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}>
-            ⚙
+            <Ic e="⚙"/>
           </button>
         </div>
 
@@ -2323,8 +2569,8 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
 
         {(filterIndustry||filterRole)&&(
           <div className="flex gap-2 flex-wrap">
-            {filterIndustry&&<span className="px-3 py-1 rounded-full text-xs font-medium" style={{background:"rgba(124,111,224,0.2)",color:"#a78bfa"}}>🎓 {filterIndustry}</span>}
-            {filterRole&&<span className="px-3 py-1 rounded-full text-xs font-medium" style={{background:"rgba(124,111,224,0.2)",color:"#a78bfa"}}>👤 {filterRole}</span>}
+            {filterIndustry&&<span className="px-3 py-1 rounded-full text-xs font-medium" style={{background:"rgba(124,111,224,0.2)",color:"#a78bfa"}}><Ic e="🎓"/> {filterIndustry}</span>}
+            {filterRole&&<span className="px-3 py-1 rounded-full text-xs font-medium" style={{background:"rgba(124,111,224,0.2)",color:"#a78bfa"}}><Ic e="👤"/> {filterRole}</span>}
             <span className="text-white/40 text-xs self-center">{filtered.length} result{filtered.length!==1?"s":""}</span>
           </div>
         )}
@@ -2334,7 +2580,7 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
       {incomingReqs.length>0&&(
         <div>
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-amber-400">🔔</span>
+            <span className="text-amber-400"><Ic e="🔔"/></span>
             <span className="text-white font-bold text-base">Partnership Requests</span>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold" style={{background:"rgba(245,158,11,0.2)",color:"#fbbf24"}}>{incomingReqs.length}</span>
           </div>
@@ -2378,7 +2624,7 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
                   <div className="flex-1 min-w-0">
                     <div className="text-white font-bold text-base flex items-center gap-1.5">{p.name}<VerifiedBadge verified={p.verified} size="lg"/></div>
                     <div className="text-white/50 text-sm">{p.role}</div>
-                    {p.location&&<div className="text-white/35 text-xs mt-0.5">📍 {p.location}</div>}
+                    {p.location&&<div className="text-white/35 text-xs mt-0.5"><Ic e="📍"/> {p.location}</div>}
                   </div>
                   {p.project_industry&&<SkillChip label={p.project_industry}/>}
                 </div>
@@ -2394,7 +2640,7 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
                       {reasons.map(r=>(
                         <span key={r} className="text-[10px] px-2 py-0.5 rounded-full"
                           style={{background:"rgba(167,139,250,0.14)",color:"#c4b5fd",border:"1px solid rgba(167,139,250,0.28)"}}>
-                          ✨ {r}
+                          <Ic e="✨"/> {r}
                         </span>
                       ))}
                     </div>
@@ -2405,20 +2651,20 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
                 {p.skills?.length>0&&<div className="flex flex-wrap gap-1.5 mb-4">{p.skills.slice(0,4).map(s=><SkillChip key={s} label={s}/>)}</div>}
 
                 {/* WhatsApp badge */}
-                {p.whatsapp&&<div className="mb-3"><span className="text-xs px-2.5 py-1 rounded-full" style={{background:"rgba(37,211,102,0.12)",color:"#4ade80",border:"1px solid rgba(37,211,102,0.25)"}}>💬 WhatsApp available</span></div>}
+                {p.whatsapp&&<div className="mb-3"><span className="text-xs px-2.5 py-1 rounded-full" style={{background:"rgba(37,211,102,0.12)",color:"#4ade80",border:"1px solid rgba(37,211,102,0.25)"}}><Ic e="💬"/> WhatsApp available</span></div>}
 
                 <div onClick={e=>e.stopPropagation()}>
                   <PrimaryBtn onClick={()=>!matchState&&handleRequest(p)} className="w-full" disabled={!!matchState}>
                     {isAccepted?<><span>✓</span> Connected</>
                     :isPending&&iSent?<><span>⏳</span> Request Sent</>
                     :isPending&&!iSent?<><span>↙</span> Awaiting Response</>
-                    :<><span>🤝</span> Partnership Request</>}
+                    :<><span><Ic e="🤝"/></span> Partnership Request</>}
                   </PrimaryBtn>
                   {isAccepted&&(
                     <button onClick={()=>setChat({matchId:matchState.id,other:p})}
                       className="w-full mt-2 py-2.5 rounded-2xl text-sm font-semibold transition-all"
                       style={{border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.6)"}}>
-                      💬 Open Chat
+                      <Ic e="💬"/> Open Chat
                     </button>
                   )}
                 </div>
@@ -2497,18 +2743,18 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
                       <button onClick={()=>{setShowAllMessages(false);setChat({matchId:req.id,other});}}
                         className="flex-1 py-2 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1.5"
                         style={{background:"rgba(124,111,224,0.18)",border:"1px solid rgba(167,139,250,0.35)"}}>
-                        💬 Message
+                        <Ic e="💬"/> Message
                       </button>
                       <a href={`${window.location.origin}?card=${other.id}`} target="_blank" rel="noreferrer"
                         className="flex-1 py-2 rounded-xl text-xs font-semibold text-white/70 flex items-center justify-center gap-1.5"
                         style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>
-                        💳 Card
+                        <Ic e="💳"/> Card
                       </a>
                       {other.booking_enabled&&(
                         <button onClick={()=>{setShowAllMessages(false);setBookingTarget(other);}}
                           className="flex-1 py-2 rounded-xl text-xs font-semibold text-white/70 flex items-center justify-center gap-1.5"
                           style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>
-                          📅 Book
+                          <Ic e="📅"/> Book
                         </button>
                       )}
                     </div>
@@ -2547,7 +2793,7 @@ function TicketModal({ event, userId, onClose }){
         <div className="text-white font-bold text-lg mb-1">Your Ticket</div>
         <div className="text-white/50 text-sm mb-4">{event.title}</div>
         <div className="inline-block p-3 rounded-2xl" style={{background:"#fff"}}>
-          <img src={ticketQrUrl(event.id,userId)} alt="Ticket QR" width={180} height={180}/>
+          <img loading="lazy" decoding="async" src={ticketQrUrl(event.id,userId)} alt="Ticket QR" width={180} height={180}/>
         </div>
         <div className="mt-4">
           <div className="text-white/35 text-[10px] uppercase tracking-wider mb-1">Ticket Code</div>
@@ -2597,7 +2843,7 @@ function CheckInScanner({ event, onCheckIn, onCheckInByShortCode, onClose, showT
   return (
     <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 !m-0 z-[95] flex flex-col bg-black">
       <div className="p-4 flex items-center justify-between" style={{borderBottom:`1px solid ${BORDER}`}}>
-        <div className="text-white font-bold">📷 Check-in Scanner</div>
+        <div className="text-white font-bold"><Ic e="📷"/> Check-in Scanner</div>
         <button onClick={onClose} className="text-white/60 text-xl px-2">✕</button>
       </div>
       {supported ? (
@@ -2679,7 +2925,7 @@ function EventAnnouncements({ event, isHost, showToast, load }){
   return (
     <div className="rounded-2xl p-4" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
       <button onClick={()=>setOpen(o=>!o)} className="w-full flex items-center justify-between">
-        <span className="text-white/70 text-xs font-semibold uppercase tracking-wider">📣 Announcements{items.length>0?` (${items.length})`:""}</span>
+        <span className="text-white/70 text-xs font-semibold uppercase tracking-wider"><Ic e="📣"/> Announcements{items.length>0?` (${items.length})`:""}</span>
         <span className="text-white/40">{open?"▾":"▸"}</span>
       </button>
       {open&&(
@@ -2856,8 +3102,7 @@ function EventGroupChat({ event, user, canPost, onClose }){
   }
   useEffect(()=>{
     fetchMsgs();
-    const iv=setInterval(fetchMsgs,4000);
-    return ()=>clearInterval(iv);
+    return startLive(`evchat-${event.id}`,[{table:"event_messages",filter:`event_id=eq.${event.id}`}],fetchMsgs,{fast:5000,slow:10000});
   },[event.id]);
   useEffect(()=>{ bottomRef.current?.scrollIntoView({behavior:"smooth"}); },[msgs]);
 
@@ -2886,7 +3131,7 @@ function EventGroupChat({ event, user, canPost, onClose }){
                 marginBottom:"calc(env(safe-area-inset-bottom, 0px))"}}>
         <div className="p-4 flex items-center gap-3" style={{borderBottom:`1px solid ${BORDER}`}}>
           <div className="flex-1 min-w-0">
-            <div className="text-white font-bold text-sm truncate">💬 {event.title}</div>
+            <div className="text-white font-bold text-sm truncate"><Ic e="💬"/> {event.title}</div>
             <div className="text-white/40 text-xs">Group chat for attendees</div>
           </div>
           <button onClick={onClose} className="text-white/40 text-xl px-2">✕</button>
@@ -3203,6 +3448,8 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
 
   return (
     <motion.div initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-14}} transition={{duration:0.28}} className="space-y-5">
+      {!user&&<WelcomeHero onJoin={()=>requireAuth()}/>}
+
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
@@ -3242,7 +3489,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                 <div className="text-white/30 text-[11px]">Pick a theme, or upload your own image below</div>
                 {form.cover_url && !String(form.cover_url).startsWith("theme:") ? (
                   <div className="relative rounded-2xl overflow-hidden" style={{aspectRatio:"16/9"}}>
-                    <img src={form.cover_url} alt="cover" className="w-full h-full object-cover"/>
+                    <img loading="lazy" decoding="async" src={form.cover_url} alt="cover" className="w-full h-full object-cover"/>
                     <button onClick={()=>setForm(f=>({...f,cover_url:""}))}
                       className="absolute top-2 right-2 w-8 h-8 rounded-full flex items-center justify-center text-white" style={{background:"rgba(0,0,0,0.6)"}}>✕</button>
                   </div>
@@ -3252,7 +3499,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                     style={{background:"rgba(255,255,255,0.03)",border:`2px dashed ${BORDER}`}}>
                     {uploadingCover
                       ? <svg className="w-6 h-6 animate-spin text-white/40" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>
-                      : <><span className="text-2xl">🖼️</span><span className="text-white/40 text-sm">Tap to upload cover image</span></>}
+                      : <><span className="text-2xl"><Ic e="🖼️"/></span><span className="text-white/40 text-sm">Tap to upload cover image</span></>}
                   </button>
                 )}
                 <input ref={coverInputRef} type="file" accept="image/*" onChange={handleCoverUpload} className="hidden"/>
@@ -3480,7 +3727,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                               <div className="text-white/80 text-xs mt-1.5">{new Date(ev.event_date).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})}</div>
                             </div>
                           </div>
-                        ) : <img src={ev.cover_url} alt={ev.title} className="w-full h-full object-cover"/>}
+                        ) : <img loading="lazy" decoding="async" src={ev.cover_url} alt={ev.title} className="w-full h-full object-cover"/>}
                       </div>
                     );
                   })()}
@@ -3494,12 +3741,24 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                       {ev.description&&<p className="text-white/50 text-sm leading-relaxed mb-4 line-clamp-2">{ev.description}</p>}
                       <div className="space-y-2 mb-4">
                         <div className="flex items-center gap-2 text-white/45 text-sm">
-                          <span>📅</span> {fmtDate(ev.event_date)}
-                          <span className="ml-2">🕐</span> {fmtTime(ev.event_date)}
+                          <span><Ic e="📅"/></span> {fmtDate(ev.event_date)}
+                          <span className="ml-2"><Ic e="🕐"/></span> {fmtTime(ev.event_date)}
                         </div>
-                        {ev.location&&<div className="flex items-center gap-2 text-white/45 text-sm"><span>📍</span>{ev.location}</div>}
+                        {ev.location&&<div className="flex items-center gap-2 text-white/45 text-sm"><span><Ic e="📍"/></span>{ev.location}</div>}
                         <div className="flex items-center gap-2 text-white/45 text-sm">
-                          <span>👥</span> {cnt}{ev.max_attendees?` / ${ev.max_attendees}`:""} attending
+                          {(()=>{
+                            // Faces of who's going (only when the guest list is public)
+                            const going=(ev.guest_list_public!==false||ownsEvent(ev))?(eventAttendees[ev.id]||[]).filter(g=>g&&g.name):[];
+                            if(going.length===0||past) return <><span><Ic e="👥"/></span> {cnt}{ev.max_attendees?` / ${ev.max_attendees}`:""} attending</>;
+                            return (
+                              <>
+                                <span className="flex items-center" style={{marginLeft:"6px"}}>
+                                  {going.slice(0,4).map((g,gi)=>(<span key={g.id} style={{marginLeft:"-6px",zIndex:4-gi}}><Av name={g.name} url={g.avatar_url} color={pal(g.id)} size="xs" ring/></span>))}
+                                </span>
+                                <span className="text-white/70">{String(going[0].name).split(" ")[0]}{cnt>1?` + ${cnt-1}`:""} going</span>
+                              </>
+                            );
+                          })()}
                           {spotsLeft!=null && spotsLeft>0 && !past && <span className="text-emerald-400/70 text-xs ml-1">· {spotsLeft} spots left</span>}
                           {full && !past && <span className="text-red-400/70 text-xs ml-1">· Full</span>}
                         </div>
@@ -3510,7 +3769,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                     </div>
                     {ownsEvent(ev)&&(
                       <OutlineBtn onClick={()=>setSelectedEvent({...ev,attending,onWaitlist,cnt,full,past,spotsLeft})} className="w-full mb-2" small>
-                        👥 View Attendees ({cnt})
+                        <Ic e="👥"/> View Attendees ({cnt})
                       </OutlineBtn>
                     )}
                     {ownsEvent(ev)&&!past&&(
@@ -3572,7 +3831,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                         if(pend.length===0) return null;
                         return (
                           <Card key={"pend-"+ev.id} className="p-4 mb-3" style={{border:"1px solid rgba(245,158,11,0.3)"}}>
-                            <div className="text-amber-400 text-xs font-semibold uppercase tracking-wider mb-2">🔔 {pend.length} pending registration{pend.length>1?"s":""} — {ev.title}</div>
+                            <div className="text-amber-400 text-xs font-semibold uppercase tracking-wider mb-2"><Ic e="🔔"/> {pend.length} pending registration{pend.length>1?"s":""} — {ev.title}</div>
                             <div className="space-y-2">{pend.map(pr=>(
                               <div key={pr.id} className="flex items-center gap-3">
                                 <Av name={pr.name} url={pr.avatar_url} color={pal(pr.id)} size="xs" ring/>
@@ -3590,7 +3849,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                         if(wl.length===0) return null;
                         return (
                           <Card key={"wl-"+ev.id} className="p-4 mb-3" style={{border:`1px solid ${BORDER}`}}>
-                            <div className="text-white/50 text-xs font-semibold uppercase tracking-wider mb-2">📋 {wl.length} on Waitlist — {ev.title}</div>
+                            <div className="text-white/50 text-xs font-semibold uppercase tracking-wider mb-2"><Ic e="📋"/> {wl.length} on Waitlist — {ev.title}</div>
                             <div className="flex flex-wrap gap-2">{wl.map(g=>(
                               <div key={g.id} className="flex items-center gap-1.5 px-2 py-1 rounded-full" style={{background:"rgba(255,255,255,0.05)"}}>
                                 <Av name={g.name} url={g.avatar_url} color={pal(g.id)} size="xs"/>
@@ -3714,7 +3973,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                           <div className="text-white/85 text-sm mt-2">{new Date(selectedEvent.event_date).toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long"})}</div>
                         </div>
                       </div>
-                    ) : <img src={selectedEvent.cover_url} alt={selectedEvent.title} className="w-full h-full object-cover"/>}
+                    ) : <img loading="lazy" decoding="async" src={selectedEvent.cover_url} alt={selectedEvent.title} className="w-full h-full object-cover"/>}
                     <button onClick={()=>setSelectedEvent(null)}
                       className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-white transition-all" style={{background:"rgba(0,0,0,0.5)"}}>✕</button>
                   </div>
@@ -3737,9 +3996,9 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                     : selectedEvent.attending
                     ? <span className="px-3 py-1 rounded-full text-xs font-semibold" style={{background:"rgba(16,185,129,0.15)",color:"#34d399"}}>✓ You're Registered</span>
                     : selectedEvent.onWaitlist
-                    ? <span className="px-3 py-1 rounded-full text-xs font-semibold" style={{background:"rgba(245,158,11,0.15)",color:"#fbbf24"}}>📋 You're on the Waitlist</span>
+                    ? <span className="px-3 py-1 rounded-full text-xs font-semibold" style={{background:"rgba(245,158,11,0.15)",color:"#fbbf24"}}><Ic e="📋"/> You're on the Waitlist</span>
                     : selectedEvent.full
-                    ? <span className="px-3 py-1 rounded-full text-xs font-semibold" style={{background:"rgba(245,158,11,0.15)",color:"#fbbf24"}}>📋 Full — Waitlist Available</span>
+                    ? <span className="px-3 py-1 rounded-full text-xs font-semibold" style={{background:"rgba(245,158,11,0.15)",color:"#fbbf24"}}><Ic e="📋"/> Full — Waitlist Available</span>
                     : <span className="px-3 py-1 rounded-full text-xs font-semibold" style={{background:"rgba(16,185,129,0.15)",color:"#34d399"}}>● Open for Registration</span>}
                 </div>
 
@@ -3749,7 +4008,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                   <div className="flex gap-2 mb-4">
                     <button onClick={()=>downloadEventICS(selectedEvent)}
                       className="flex-1 py-2.5 rounded-2xl text-xs font-semibold text-white" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}>
-                      📅 Add to Calendar
+                      <Ic e="📅"/> Add to Calendar
                     </button>
                     <button onClick={async()=>{
                       const url=`${window.location.origin}${window.location.pathname}?event=${selectedEvent.id}`;
@@ -3758,7 +4017,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                       catch(e){}
                     }}
                       className="flex-1 py-2.5 rounded-2xl text-xs font-semibold text-white" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}>
-                      🔗 Share Event
+                      <Ic e="🔗"/> Share Event
                     </button>
                   </div>
                   <div className="mb-4 space-y-3">
@@ -3772,15 +4031,15 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                 {/* Details grid */}
                 <div className="space-y-3">
                   <div className="flex items-start gap-3 p-3 rounded-2xl" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
-                    <span className="text-xl">📅</span>
+                    <span className="text-xl"><Ic e="📅"/></span>
                     <div><div className="text-white/40 text-xs">Date</div><div className="text-white text-sm font-medium">{fmtDate(selectedEvent.event_date)}</div></div>
                   </div>
                   <div className="flex items-start gap-3 p-3 rounded-2xl" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
-                    <span className="text-xl">🕐</span>
+                    <span className="text-xl"><Ic e="🕐"/></span>
                     <div><div className="text-white/40 text-xs">Time</div><div className="text-white text-sm font-medium">{fmtTime(selectedEvent.event_date)}</div></div>
                   </div>
                   <div className="flex items-start gap-3 p-3 rounded-2xl" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
-                    <span className="text-xl">📍</span>
+                    <span className="text-xl"><Ic e="📍"/></span>
                     <div><div className="text-white/40 text-xs">Location</div><div className="text-white text-sm font-medium">
                       {selectedEvent.hide_location && !selectedEvent.attending && !isCreator(selectedEvent)
                         ? "📍 Revealed once your registration is approved"
@@ -3788,7 +4047,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                     </div></div>
                   </div>
                   <div className="flex items-start gap-3 p-3 rounded-2xl" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
-                    <span className="text-xl">👥</span>
+                    <span className="text-xl"><Ic e="👥"/></span>
                     <div className="flex-1">
                       <div className="text-white/40 text-xs">Attendance</div>
                       <div className="text-white text-sm font-medium">
@@ -3859,7 +4118,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                                   {att.attended&&<span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md" style={{background:"rgba(52,211,153,0.18)",color:"#34d399"}}>✓ IN</span>}
                                 </div>
                                 <div className="text-white/40 text-xs truncate">{att.role||"Member"}{att.location?` · ${att.location}`:""}</div>
-                                <div className="text-white/50 text-xs mt-0.5 truncate">📧 {att.email}{att.mobile?`  ·  📱 ${att.mobile}`:""}</div>
+                                <div className="text-white/50 text-xs mt-0.5 truncate"><Ic e="📧"/> {att.email}{att.mobile?`  ·  📱 ${att.mobile}`:""}</div>
                               </div>
                             </button>
                             <button onClick={()=>toggleAttended(selectedEvent.id,att.id,att.attended)}
@@ -3897,7 +4156,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                     <OutlineBtn onClick={()=>openEdit(selectedEvent)} className="flex-1">✎ Edit</OutlineBtn>
                     <button onClick={()=>{ if(confirm("Delete this event?")) deleteEvent(selectedEvent.id); }}
                       className="flex-1 py-2.5 rounded-2xl text-sm font-semibold transition-all"
-                      style={{border:"1px solid rgba(239,68,68,0.4)",color:"#f87171",background:"rgba(239,68,68,0.08)"}}>🗑 Delete</button>
+                      style={{border:"1px solid rgba(239,68,68,0.4)",color:"#f87171",background:"rgba(239,68,68,0.08)"}}><Ic e="🗑"/> Delete</button>
                   </div>
                 )}
 
@@ -3906,17 +4165,24 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                   &&(selectedEvent.guest_list_public!==false||isCreator(selectedEvent))
                   &&(eventAttendees[selectedEvent.id]||[]).some(g=>g&&g.id!==user?.id)&&(
                   <div className="rounded-2xl p-4 mb-2" style={{background:"rgba(124,111,224,0.08)",border:"1px solid rgba(167,139,250,0.25)"}}>
-                    <div className="text-white font-semibold text-sm">👋 Who you met</div>
+                    <div className="text-white font-semibold text-sm"><Ic e="👋"/> Who you met</div>
                     <div className="text-white/45 text-xs mb-3">Connect with people from this event — they'll get a request from you.</div>
                     <WhoIMet event={selectedEvent} attendees={eventAttendees[selectedEvent.id]} user={user} profile={profile} isApproved={isApproved} showToast={showToast}/>
                   </div>
+                )}
+
+                {/* Photo album — after the event starts */}
+                {!String(selectedEvent.id).startsWith("e")&&user&&new Date(selectedEvent.event_date)<=new Date(Date.now()+2*3600000)&&(
+                  <EventPhotos event={selectedEvent} user={user} showToast={showToast}
+                    canAdd={attSet[selectedEvent.id]==="approved"||isCreator(selectedEvent)}
+                    canManage={isCreator(selectedEvent)||isAdmin}/>
                 )}
 
                 {/* Group chat */}
                 {!String(selectedEvent.id).startsWith("e")&&(selectedEvent.attending||isCreator(selectedEvent))&&(
                   <button onClick={()=>setGroupChat(selectedEvent)}
                     className="w-full py-3 rounded-2xl text-white font-semibold mb-2" style={{background:"rgba(255,255,255,0.08)",border:`1px solid ${BORDER}`}}>
-                    💬 Event Group Chat
+                    <Ic e="💬"/> Event Group Chat
                   </button>
                 )}
 
@@ -3924,10 +4190,10 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                 {selectedEvent.attending&&!selectedEvent.past&&!String(selectedEvent.id).startsWith("e")&&user?.id&&(
                   <div className="rounded-2xl p-4 mb-2 flex items-center gap-4" style={{background:"rgba(124,111,224,0.12)",border:"1px solid rgba(167,139,250,0.35)"}}>
                     <div className="flex-shrink-0 p-2 rounded-xl" style={{background:"#fff"}}>
-                      <img src={ticketQrUrl(selectedEvent.id,user.id)} alt="Your entry QR" width={132} height={132} style={{width:132,height:132,display:"block"}}/>
+                      <img loading="lazy" decoding="async" src={ticketQrUrl(selectedEvent.id,user.id)} alt="Your entry QR" width={132} height={132} style={{width:132,height:132,display:"block"}}/>
                     </div>
                     <div className="min-w-0">
-                      <div className="text-violet-300 text-[10px] font-semibold uppercase tracking-wider mb-1">🎟️ Your ticket</div>
+                      <div className="text-violet-300 text-[10px] font-semibold uppercase tracking-wider mb-1"><Ic e="🎟️"/> Your ticket</div>
                       <div className="text-white/40 text-[10px] uppercase tracking-wider">Ticket code</div>
                       <div className="text-white font-bold text-lg tracking-widest">{shortTicketCode(selectedEvent.id,user.id)}</div>
                       <p className="text-white/40 text-xs mt-2">Show this QR at the door, or give the code to the host</p>
@@ -3939,7 +4205,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                 {isCreator(selectedEvent)&&!String(selectedEvent.id).startsWith("e")&&(
                   <button onClick={()=>setShowScanner(selectedEvent)}
                     className="w-full py-3 rounded-2xl text-white font-bold mb-2" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>
-                    📷 Scan Tickets / Check-in
+                    <Ic e="📷"/> Scan Tickets / Check-in
                   </button>
                 )}
 
@@ -4271,7 +4537,7 @@ function ProjectJoinRequests({ user, showToast }) {
   return (
     <Card className="p-5 space-y-4">
       <div className="flex items-center gap-2">
-        <span className="text-amber-400">🔔</span>
+        <span className="text-amber-400"><Ic e="🔔"/></span>
         <span className="text-white font-bold text-base">Join Requests to My Project</span>
         {pending.length>0&&<span className="px-2.5 py-0.5 rounded-full text-xs font-semibold" style={{background:"rgba(245,158,11,0.2)",color:"#fbbf24"}}>{pending.length}</span>}
       </div>
@@ -4310,8 +4576,8 @@ function ProjectJoinRequests({ user, showToast }) {
                   <Av name={s.name} url={s.avatar_url} color={pal(s.id)} size="sm" ring/>
                   <div className="flex-1 min-w-0">
                     <div className="text-white font-semibold text-sm">{s.name}{req.role_applied?` · ${req.role_applied}`:""}</div>
-                    <div className="text-white/55 text-xs mt-0.5">📧 {s.email}{s.mobile?`  ·  📱 ${s.mobile}`:""}</div>
-                    {s.whatsapp&&<a href={`https://wa.me/${s.whatsapp.replace(/[^0-9]/g,"")}`} target="_blank" rel="noreferrer" className="text-green-400 text-xs">💬 WhatsApp</a>}
+                    <div className="text-white/55 text-xs mt-0.5"><Ic e="📧"/> {s.email}{s.mobile?`  ·  📱 ${s.mobile}`:""}</div>
+                    {s.whatsapp&&<a href={`https://wa.me/${s.whatsapp.replace(/[^0-9]/g,"")}`} target="_blank" rel="noreferrer" className="text-green-400 text-xs"><Ic e="💬"/> WhatsApp</a>}
                   </div>
                 </div>
               </div>
@@ -4335,7 +4601,7 @@ const PERK_CATEGORIES = ["Professional services","Software & tools","Marketing",
 function SetupNotice({ what }){
   return (
     <Card className="p-6 text-center">
-      <div className="text-3xl mb-2">⚙️</div>
+      <div className="text-3xl mb-2"><Ic e="⚙️"/></div>
       <div className="text-white font-semibold text-sm">{what} is almost ready</div>
       <div className="text-white/40 text-xs mt-1">It's being switched on. Check back shortly.</div>
     </Card>
@@ -4364,7 +4630,7 @@ function ReplyThread({ post, user, profile, other, showToast }){
       .order("created_at",{ascending:true});
     if(!error) setMsgs(data||[]); else setMsgs([]);
   }
-  useEffect(()=>{ load(); const iv=setInterval(load,8000); return ()=>clearInterval(iv); },[post.id,other.id]);
+  useEffect(()=>{ load(); return startLive(`reply-${post.id}`,[{table:"community_replies",filter:`post_id=eq.${post.id}`}],load,{fast:8000,slow:15000}); },[post.id,other.id]);
   useEffect(()=>{ endRef.current?.scrollIntoView({block:"end"}); },[msgs?.length]);
   async function send(){
     const body=text.trim(); if(!body) return;
@@ -4746,7 +5012,7 @@ function MentorsList({ user, profile, isApproved, isAdmin, showToast, onGoTab })
       {!profile?.is_mentor&&(
         <button type="button" onClick={()=>onGoTab&&onGoTab("profile")} className="w-full flex items-center gap-3 p-4 rounded-3xl text-left"
           style={{background:"linear-gradient(135deg,rgba(124,185,232,0.14),rgba(124,111,224,0.06))",border:"1px solid rgba(124,185,232,0.3)"}}>
-          <span className="text-2xl">🧭</span>
+          <span className="text-2xl"><Ic e="🧭"/></span>
           <div className="flex-1 min-w-0"><div className="text-white font-semibold text-sm">Become a mentor</div><div className="text-white/45 text-xs">Give back with a few short chats a month</div></div>
           <span className="text-white/30 text-xl">›</span>
         </button>
@@ -4785,7 +5051,165 @@ function MentorsList({ user, profile, isApproved, isAdmin, showToast, onGoTab })
   );
 }
 
-const COMMUNITY_SECTIONS=[["asks","Asks & Offers"],["perks","Perks"],["mentors","Mentors"],["projects","Projects"]];
+// ═══ Interest circles — small group chats by industry or topic ═══
+function CircleChat({ circle, user, profile, isAdmin, showToast, onClose, onLeave }){
+  const [msgs,setMsgs]=useState(null);
+  const [people,setPeople]=useState({});
+  const [text,setText]=useState("");
+  const [sending,setSending]=useState(false);
+  const endRef=useRef();
+  async function load(){
+    const {data}=await supabase.from("circle_messages").select("*").eq("circle_id",circle.id).order("created_at",{ascending:false}).limit(150);
+    const rows=(data||[]).reverse();
+    setMsgs(rows);
+    const missing=[...new Set(rows.map(m=>m.user_id))].filter(id=>!people[id]);
+    if(missing.length){ const {data:ps}=await supabase.from("profiles").select("id,name,avatar_url,role").in("id",missing); setPeople(p=>({...p,...Object.fromEntries((ps||[]).map(x=>[x.id,x]))})); }
+  }
+  useEffect(()=>{ load(); return startLive(`circle-${circle.id}`,[{table:"circle_messages",filter:`circle_id=eq.${circle.id}`}],load,{fast:5000,slow:12000}); },[circle.id]);
+  useEffect(()=>{ endRef.current?.scrollIntoView({block:"end"}); },[msgs?.length]);
+  async function send(){
+    const body=text.trim(); if(!body) return;
+    setSending(true);
+    const {data,error}=await supabase.from("circle_messages").insert({circle_id:circle.id,user_id:user.id,body}).select().single();
+    setSending(false);
+    if(error){ showToast(error.message||"Couldn't send","error"); return; }
+    setPeople(p=>({...p,[user.id]:{id:user.id,name:profile?.name,avatar_url:profile?.avatar_url}}));
+    setMsgs(m=>[...(m||[]),data]); setText("");
+  }
+  async function del(m){
+    const {error}=await supabase.from("circle_messages").delete().eq("id",m.id);
+    if(!error) setMsgs(x=>(x||[]).filter(y=>y.id!==m.id));
+  }
+  return (
+    <Sheet title={circle.name} subtitle={`${circle.count||0} member${circle.count===1?"":"s"}${circle.description?` · ${circle.description}`:""}`} onClose={onClose}
+      footer={
+        <div className="flex gap-2">
+          <textarea value={text} onChange={e=>setText(e.target.value)} rows={1} placeholder={`Message ${circle.name}…`} className={fieldCls+" flex-1 min-w-0 resize-none text-sm"} style={fieldStyle}/>
+          <button type="button" onClick={send} disabled={sending||!text.trim()} className="abaa-gradient flex-shrink-0 px-4 rounded-2xl text-white text-sm font-bold" style={{opacity:sending||!text.trim()?0.5:1}}>Send</button>
+        </div>
+      }>
+      <div className="space-y-3" style={{minHeight:"40vh"}}>
+        {msgs===null&&<SkeletonList n={3}/>}
+        {msgs&&msgs.length===0&&<div className="text-white/35 text-xs text-center py-8">No messages yet — introduce yourself to the circle 👋</div>}
+        {(msgs||[]).map((m,i)=>{
+          const mine=m.user_id===user.id; const who=people[m.user_id]||{};
+          const showName=!mine&&(i===0||msgs[i-1].user_id!==m.user_id);
+          return (
+            <div key={m.id} className={`flex gap-2 ${mine?"justify-end":"justify-start"}`}>
+              {!mine&&<div className="w-7 flex-shrink-0">{showName&&<Av name={who.name} url={who.avatar_url} color={pal(m.user_id)} size="xs"/>}</div>}
+              <div className="max-w-[78%]">
+                {showName&&<div className="text-white/45 text-[11px] mb-0.5 ml-1">{who.name||"Member"}</div>}
+                <div className="px-3.5 py-2 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap break-words"
+                  style={mine?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff",borderBottomRightRadius:"6px"}:{background:"rgba(255,255,255,0.07)",color:"rgba(255,255,255,0.85)",borderBottomLeftRadius:"6px"}}>
+                  {m.body}
+                  <div className="text-[10px] mt-1 flex items-center gap-2" style={{opacity:0.6}}>{timeAgo(m.created_at)}{(mine||isAdmin)&&<button type="button" onClick={()=>del(m)} className="underline">delete</button>}</div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        <div ref={endRef}/>
+        <button type="button" onClick={onLeave} className="w-full mt-4 py-2 text-white/35 text-xs">Leave this circle</button>
+      </div>
+    </Sheet>
+  );
+}
+
+function NewCircleSheet({ user, onClose, onCreated, showToast }){
+  const [name,setName]=useState(""); const [desc,setDesc]=useState(""); const [saving,setSaving]=useState(false);
+  async function create(){
+    if(!name.trim()){ showToast("Give your circle a name","error"); return; }
+    setSaving(true);
+    const {data,error}=await supabase.from("circles").insert({name:name.trim().slice(0,40),description:desc.trim().slice(0,120),icon:"users",created_by:user.id}).select().single();
+    if(!error) await supabase.from("circle_members").insert({circle_id:data.id,user_id:user.id});
+    setSaving(false);
+    if(error){ showToast(/duplicate|unique/i.test(error.message)?"A circle with that name already exists":error.message,"error"); return; }
+    showToast("Circle created ✓"); onCreated(data); onClose();
+  }
+  return (
+    <Sheet title="Start a circle" subtitle="A group chat for an industry, suburb or topic" onClose={onClose}
+      footer={<PrimaryBtn onClick={create} loading={saving} className="w-full">Create circle</PrimaryBtn>}>
+      <div className="space-y-3">
+        <input value={name} onChange={e=>setName(e.target.value)} maxLength={40} placeholder="Circle name — e.g. Eastern suburbs founders" className={fieldCls} style={fieldStyle}/>
+        <input value={desc} onChange={e=>setDesc(e.target.value)} maxLength={120} placeholder="What is it about? (optional)" className={fieldCls} style={fieldStyle}/>
+      </div>
+    </Sheet>
+  );
+}
+
+function CirclesBoard({ user, profile, isApproved, isAdmin, showToast }){
+  const [circles,setCircles]=useState(null);
+  const [setup,setSetup]=useState(false);
+  const [members,setMembers]=useState({}); // circle id -> [user ids]
+  const [faces,setFaces]=useState({});
+  const [open,setOpen]=useState(null);
+  const [showNew,setShowNew]=useState(false);
+  async function load(){
+    const [c,m]=await Promise.all([
+      supabase.from("circles").select("*").order("created_at"),
+      supabase.from("circle_members").select("circle_id,user_id"),
+    ]);
+    if(c.error){ setSetup(true); setCircles([]); return; }
+    const byC={}; (m.data||[]).forEach(r=>{ (byC[r.circle_id]=byC[r.circle_id]||[]).push(r.user_id); });
+    setMembers(byC); setCircles(c.data||[]);
+    const ids=[...new Set(Object.values(byC).flatMap(a=>a.slice(0,4)))];
+    if(ids.length){ const {data}=await supabase.from("profiles").select("id,name,avatar_url").in("id",ids); setFaces(Object.fromEntries((data||[]).map(p=>[p.id,p]))); }
+  }
+  useEffect(()=>{ load(); },[user?.id]);
+  if(setup) return <SetupNotice what="Circles"/>;
+  const joined=(c)=>(members[c.id]||[]).includes(user.id);
+  async function join(c){
+    if(!isApproved){ showToast("Your account is pending admin approval","error"); return; }
+    const {error}=await supabase.from("circle_members").insert({circle_id:c.id,user_id:user.id});
+    if(error&&!/duplicate/i.test(error.message)){ showToast(error.message,"error"); return; }
+    setMembers(m=>({...m,[c.id]:[...(m[c.id]||[]),user.id]}));
+    setOpen({...c,count:(members[c.id]||[]).length+1});
+  }
+  async function leave(c){
+    await supabase.from("circle_members").delete().eq("circle_id",c.id).eq("user_id",user.id);
+    setMembers(m=>({...m,[c.id]:(m[c.id]||[]).filter(x=>x!==user.id)}));
+    setOpen(null); showToast(`Left ${c.name}`);
+  }
+  const sorted=[...(circles||[])].sort((a,b)=>(joined(b)-joined(a))||((members[b.id]||[]).length-(members[a.id]||[]).length));
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="text-white font-bold text-base">Circles</div>
+          <div className="text-white/45 text-xs">Group chats with members in your field</div>
+        </div>
+        <button type="button" onClick={()=>{ if(!isApproved){ showToast("Your account is pending admin approval","error"); return; } setShowNew(true); }}
+          className="flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold" style={{background:"rgba(124,111,224,0.12)",border:"1px solid rgba(124,111,224,0.4)",color:"#c4b5fd"}}>+ Start a circle</button>
+      </div>
+      {circles===null ? <SkeletonList n={3}/> : (
+        <div className="space-y-3">
+          {sorted.map(c=>{ const ids=members[c.id]||[]; const me=joined(c); return (
+            <Card key={c.id} className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 text-[#c4b5fd]" style={{background:"linear-gradient(135deg,rgba(124,111,224,0.25),rgba(124,185,232,0.1))",border:"1px solid rgba(167,139,250,0.25)"}}><Ic n={c.icon||"users"} size={20}/></div>
+                <button type="button" onClick={()=>me&&setOpen({...c,count:ids.length})} className="flex-1 min-w-0 text-left">
+                  <div className="text-white font-semibold text-sm truncate">{c.name}</div>
+                  <div className="text-white/45 text-xs truncate">{c.description||"Members chat"}</div>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <div className="flex" style={{marginLeft:"5px"}}>{ids.slice(0,4).map((id,i)=>{ const f=faces[id]||{}; return <div key={id} style={{marginLeft:"-5px",zIndex:4-i}}><Av name={f.name} url={f.avatar_url} color={pal(id)} size="xs" ring/></div>; })}</div>
+                    <span className="text-white/40 text-[11px]">{ids.length} member{ids.length===1?"":"s"}</span>
+                  </div>
+                </button>
+                {me
+                  ? <button type="button" onClick={()=>setOpen({...c,count:ids.length})} className="abaa-gradient flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold text-white">Open</button>
+                  : <button type="button" onClick={()=>join(c)} className="flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,color:"#fff"}}>Join</button>}
+              </div>
+            </Card>
+          );})}
+        </div>
+      )}
+      <AnimatePresence>{open&&<CircleChat key="circle" circle={open} user={user} profile={profile} isAdmin={isAdmin} showToast={showToast} onClose={()=>setOpen(null)} onLeave={()=>leave(open)}/>}</AnimatePresence>
+      <AnimatePresence>{showNew&&<NewCircleSheet key="newcircle" user={user} showToast={showToast} onClose={()=>setShowNew(false)} onCreated={(c)=>{ load(); setOpen({...c,count:1}); }}/>}</AnimatePresence>
+    </div>
+  );
+}
+
+const COMMUNITY_SECTIONS=[["asks","Asks & Offers"],["circles","Circles"],["perks","Perks"],["mentors","Mentors"],["projects","Projects"]];
 
 function CommunityTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, isViewAs, onGoTab, projectBadge, forceSection }){
   const [section,setSectionState]=useState(()=>{ if(forceSection) return forceSection; try{ return localStorage.getItem("abaa_community_section")||"asks"; }catch(e){ return "asks"; } });
@@ -4794,12 +5218,17 @@ function CommunityTab({ user, profile, isApproved, showToast, requireAuth, isAdm
   return (
     <motion.div initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-14}} transition={{duration:0.28}} className="space-y-5">
       <div>
-        <h1 className="text-3xl font-bold leading-tight" style={{background:"linear-gradient(135deg,#7cb9e8,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Community</h1>
-        <p className="text-white/45 text-sm mt-1">Help each other grow</p>
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-bold leading-tight" style={{background:"linear-gradient(135deg,#7cb9e8,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Community</h1>
+            <p className="text-white/45 text-sm mt-1">Help each other grow</p>
+          </div>
+          <a href="/?directory=1" className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`,color:"#c4b5fd"}}><Ic n="building" size={13}/>Directory</a>
+        </div>
       </div>
-      <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
+      <div className="flex gap-1 p-1 rounded-2xl overflow-x-auto" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`,scrollbarWidth:"none"}}>
         {COMMUNITY_SECTIONS.map(([id,label])=>(
-          <button key={id} type="button" onClick={()=>setSection(id)} className="relative py-2.5 px-1 rounded-xl text-[11px] font-semibold leading-tight transition-all"
+          <button key={id} type="button" onClick={()=>setSection(id)} className="relative flex-1 whitespace-nowrap py-2.5 px-2 rounded-xl text-[11px] font-semibold leading-tight transition-all"
             style={section===id?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff",boxShadow:"0 4px 14px rgba(124,111,224,0.3)"}:{color:"rgba(255,255,255,0.5)"}}>
             {label}
             {id==="projects"&&projectBadge>0&&<span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-0.5 rounded-full text-[9px] font-bold text-white flex items-center justify-center" style={{background:"#ef4444"}}>{projectBadge>9?"9+":projectBadge}</span>}
@@ -4807,6 +5236,7 @@ function CommunityTab({ user, profile, isApproved, showToast, requireAuth, isAdm
         ))}
       </div>
       {section==="asks"&&<AsksBoard user={user} profile={profile} isApproved={isApproved} isAdmin={isAdmin} showToast={showToast}/>}
+      {section==="circles"&&<CirclesBoard user={user} profile={profile} isApproved={isApproved} isAdmin={isAdmin} showToast={showToast}/>}
       {section==="perks"&&<PerksBoard user={user} profile={profile} isApproved={isApproved} isAdmin={isAdmin} showToast={showToast}/>}
       {section==="mentors"&&<MentorsList user={user} profile={profile} isApproved={isApproved} isAdmin={isAdmin} showToast={showToast} onGoTab={onGoTab}/>}
       {section==="projects"&&<ProjectsTab embedded user={user} profile={profile} isApproved={isApproved} showToast={showToast} requireAuth={requireAuth} isAdmin={isAdmin} isViewAs={isViewAs}/>}
@@ -4881,7 +5311,7 @@ function ProjectsTab({ user, profile, isApproved, showToast, requireAuth, isAdmi
       <div className="space-y-3">
         <div className="flex gap-2">
           <div className="flex-1"><SearchBar value={search} onChange={setSearch} placeholder="Search projects by name, pitch, founder..."/></div>
-          <button onClick={()=>setShowFilters(!showFilters)} className="w-12 h-12 rounded-2xl flex items-center justify-center text-lg flex-shrink-0 transition-all" style={showFilters||filterIndustry||filterRole?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}:{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}>⚙</button>
+          <button onClick={()=>setShowFilters(!showFilters)} className="w-12 h-12 rounded-2xl flex items-center justify-center text-lg flex-shrink-0 transition-all" style={showFilters||filterIndustry||filterRole?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}:{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}><Ic e="⚙"/></button>
         </div>
         <AnimatePresence>
           {showFilters&&(
@@ -4922,16 +5352,16 @@ function ProjectsTab({ user, profile, isApproved, showToast, requireAuth, isAdmi
                   <div className="flex-1 min-w-0">
                     <div className="text-white font-bold text-base">{p.project_name}</div>
                     <div className="text-white/45 text-sm">by {p.owner?.name}{p.owner?.role?` · ${p.owner.role}`:""}</div>
-                    {p.owner?.location&&<div className="text-white/35 text-xs mt-0.5">📍 {p.owner.location}</div>}
+                    {p.owner?.location&&<div className="text-white/35 text-xs mt-0.5"><Ic e="📍"/> {p.owner.location}</div>}
                   </div>
                   {p.project_industry&&<SkillChip label={p.project_industry}/>}
                 </div>
                 {p.project_pitch&&<p className="text-white/50 text-sm leading-relaxed mb-3 line-clamp-3">{p.project_pitch}</p>}
                 {(p.project_stage||p.funding_status||p.team_size)&&(
                   <div className="flex flex-wrap gap-1.5 mb-3">
-                    {p.project_stage&&<span className="px-2.5 py-1 rounded-full text-xs font-medium" style={{background:"rgba(255,255,255,0.06)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}>📈 {p.project_stage}</span>}
+                    {p.project_stage&&<span className="px-2.5 py-1 rounded-full text-xs font-medium" style={{background:"rgba(255,255,255,0.06)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}><Ic e="📈"/> {p.project_stage}</span>}
                     {p.funding_status&&<span className="px-2.5 py-1 rounded-full text-xs font-medium" style={{background:"rgba(255,255,255,0.06)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}>💰 {p.funding_status}</span>}
-                    {p.team_size&&<span className="px-2.5 py-1 rounded-full text-xs font-medium" style={{background:"rgba(255,255,255,0.06)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}>👥 {p.team_size}</span>}
+                    {p.team_size&&<span className="px-2.5 py-1 rounded-full text-xs font-medium" style={{background:"rgba(255,255,255,0.06)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}><Ic e="👥"/> {p.team_size}</span>}
                   </div>
                 )}
                 {p.roles_needed?.length>0&&(
@@ -4943,15 +5373,15 @@ function ProjectsTab({ user, profile, isApproved, showToast, requireAuth, isAdmi
                 {status==="accepted"?(
                   <div className="p-3 rounded-2xl" style={{background:"rgba(16,185,129,0.08)",border:"1px solid rgba(16,185,129,0.2)"}}>
                     <div className="text-emerald-400 text-xs font-semibold mb-1">✓ You've joined — contact revealed</div>
-                    <div className="text-white/60 text-xs">📧 {p.owner?.email}{p.owner?.mobile?`  ·  📱 ${p.owner.mobile}`:""}</div>
-                    {p.owner?.whatsapp&&<a href={`https://wa.me/${p.owner.whatsapp.replace(/[^0-9]/g,"")}`} target="_blank" rel="noreferrer" className="text-green-400 text-xs">💬 WhatsApp</a>}
+                    <div className="text-white/60 text-xs"><Ic e="📧"/> {p.owner?.email}{p.owner?.mobile?`  ·  📱 ${p.owner.mobile}`:""}</div>
+                    {p.owner?.whatsapp&&<a href={`https://wa.me/${p.owner.whatsapp.replace(/[^0-9]/g,"")}`} target="_blank" rel="noreferrer" className="text-green-400 text-xs"><Ic e="💬"/> WhatsApp</a>}
                   </div>
                 ):status==="pending"?(
                   <PrimaryBtn disabled className="w-full">⏳ Request Pending</PrimaryBtn>
                 ):status==="declined"?(
                   <PrimaryBtn disabled className="w-full">Request Declined</PrimaryBtn>
                 ):(
-                  <PrimaryBtn onClick={()=>{ if(requireAuth&&!requireAuth())return; setRoleModal(p); }} className="w-full">🤝 Request to Join</PrimaryBtn>
+                  <PrimaryBtn onClick={()=>{ if(requireAuth&&!requireAuth())return; setRoleModal(p); }} className="w-full"><Ic e="🤝"/> Request to Join</PrimaryBtn>
                 )}
                 <button onClick={()=>setSelected(p)} className="w-full mt-2 text-white/40 hover:text-white/70 text-xs transition-colors">View full profile →</button>
               </Card>
@@ -4994,7 +5424,7 @@ function BookingSettings({ form, setForm }) {
     <Card className="p-4">
       <div className="flex items-center justify-between">
         <div>
-          <div className="text-white font-semibold text-sm">📅 Meeting bookings</div>
+          <div className="text-white font-semibold text-sm"><Ic e="📅"/> Meeting bookings</div>
           <div className="text-white/40 text-xs">Let people book meetings with you from your card and profile</div>
         </div>
         <button onClick={()=>setForm(f=>({...f,booking_enabled:!f.booking_enabled}))}
@@ -5053,11 +5483,19 @@ function BookingSettings({ form, setForm }) {
 function MyBookings({ user, profile, showToast }) {
   const [bookings,setBookings]=useState([]);
   const [open,setOpen]=useState(true);
+  const [hosts,setHosts]=useState({}); // host id -> profile, for meetings I booked with others
   async function load(){
     if(!user) return;
-    const {data}=await supabase.from("bookings").select("*").eq("host_id",user.id).neq("status","cancelled").neq("status","declined")
-      .gte("start_time",new Date().toISOString()).order("start_time");
-    setBookings(data||[]);
+    const nowIso=new Date().toISOString();
+    const [mine,asGuest]=await Promise.all([
+      supabase.from("bookings").select("*").eq("host_id",user.id).neq("status","cancelled").neq("status","declined").gte("start_time",nowIso).order("start_time"),
+      supabase.from("bookings").select("*").eq("guest_id",user.id).neq("host_id",user.id).neq("status","cancelled").neq("status","declined").gte("start_time",nowIso).order("start_time"),
+    ]);
+    const guestRows=(asGuest.data||[]).map(b=>({...b,_asGuest:true}));
+    const all=[...(mine.data||[]),...guestRows].sort((a,b)=>new Date(a.start_time)-new Date(b.start_time));
+    setBookings(all);
+    const ids=[...new Set(guestRows.map(b=>b.host_id))];
+    if(ids.length){ const {data}=await supabase.from("profiles").select("id,name,avatar_url").in("id",ids); setHosts(Object.fromEntries((data||[]).map(p=>[p.id,p]))); }
   }
   useEffect(()=>{ load(); },[user]);
 
@@ -5065,6 +5503,7 @@ function MyBookings({ user, profile, showToast }) {
 
   async function accept(b){
     await supabase.from("bookings").update({status:"confirmed"}).eq("id",b.id);
+    syncBookingCalendar(b.id);
     // Send both parties the confirmation + video link
     const dur=Math.round((new Date(b.end_time)-new Date(b.start_time))/60000);
     const icsData={ when:whenStr(b), link:b.meeting_link, duration:dur, startISO:b.start_time, endISO:b.end_time };
@@ -5076,6 +5515,7 @@ function MyBookings({ user, profile, showToast }) {
   async function decline(b){
     if(!confirm(`Decline the meeting request from ${b.guest_name}?`)) return;
     await supabase.from("bookings").update({status:"declined"}).eq("id",b.id);
+    syncBookingCalendar(b.id);
     if(b.guest_email) sendEmail("booking_declined", b.guest_email, { hostName:profile?.name||"your host", when:whenStr(b) });
     showToast("Request declined");
     load();
@@ -5083,18 +5523,19 @@ function MyBookings({ user, profile, showToast }) {
   async function cancel(b){
     if(!confirm(`Cancel the meeting with ${b.guest_name}?`)) return;
     await supabase.from("bookings").update({status:"cancelled"}).eq("id",b.id);
+    syncBookingCalendar(b.id);
     if(b.guest_email) sendEmail("booking_cancelled", b.guest_email, { hostName:profile?.name||"your host", when:whenStr(b) });
     showToast("Meeting cancelled");
     load();
   }
 
   if(bookings.length===0) return null;
-  const pending=bookings.filter(b=>b.status==="pending");
+  const pending=bookings.filter(b=>b.status==="pending"&&!b._asGuest);
   return (
     <Card className="p-4">
       <button onClick={()=>setOpen(o=>!o)} className="w-full flex items-center justify-between">
         <div className="text-left flex items-center gap-2">
-          <div className="text-white font-semibold text-sm">📅 Meetings ({bookings.length})</div>
+          <div className="text-white font-semibold text-sm"><Ic e="📅"/> Meetings ({bookings.length})</div>
           {pending.length>0&&<span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{background:"rgba(245,158,11,0.2)",color:"#fbbf24"}}>{pending.length} new</span>}
         </div>
         <span className="text-white/40">{open?"▾":"▸"}</span>
@@ -5104,6 +5545,19 @@ function MyBookings({ user, profile, showToast }) {
           {bookings.map(b=>{
             const s=new Date(b.start_time);
             const isPending=b.status==="pending";
+            if(b._asGuest){
+              const h=hosts[b.host_id]||{};
+              return (
+                <div key={b.id} className="p-3 rounded-2xl" style={{background:"rgba(124,185,232,0.06)",border:"1px solid rgba(124,185,232,0.22)"}}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-white text-sm font-semibold truncate">With {h.name||"your host"}</div>
+                    {isPending?<span className="text-amber-400 text-xs flex-shrink-0">Waiting for reply</span>:<span className="text-emerald-400 text-xs flex-shrink-0">✓ Confirmed</span>}
+                  </div>
+                  <div className="text-purple-300 text-xs mt-0.5">{fmtDateNice(s)} · {fmtTime12(`${s.getHours()}:${String(s.getMinutes()).padStart(2,"0")}`)}</div>
+                  {!isPending&&b.meeting_link&&<a href={b.meeting_link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 mt-2 text-xs font-semibold" style={{color:"#a78bfa"}}><Ic e="🎥"/> Join video call</a>}
+                </div>
+              );
+            }
             return (
               <div key={b.id} className="p-3 rounded-2xl" style={{background:isPending?"rgba(245,158,11,0.08)":"rgba(255,255,255,0.04)",border:isPending?"1px solid rgba(245,158,11,0.3)":`1px solid ${BORDER}`}}>
                 <div className="flex items-center justify-between">
@@ -5120,7 +5574,7 @@ function MyBookings({ user, profile, showToast }) {
                   </div>
                 ):(
                   <div className="flex items-center gap-3 mt-2">
-                    {b.meeting_link&&<a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-xs font-semibold" style={{color:"#a78bfa"}}>🎥 Join video call</a>}
+                    {b.meeting_link&&<a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-xs font-semibold" style={{color:"#a78bfa"}}><Ic e="🎥"/> Join video call</a>}
                     <button onClick={()=>cancel(b)} className="text-red-400/70 text-xs">✕ Cancel</button>
                   </div>
                 )}
@@ -5146,7 +5600,7 @@ function CardContacts({ user }) {
     <Card className="p-4">
       <button onClick={()=>setOpen(o=>!o)} className="w-full flex items-center justify-between">
         <div className="text-left">
-          <div className="text-white font-semibold text-sm">📥 Contacts from your card ({contacts.length})</div>
+          <div className="text-white font-semibold text-sm"><Ic e="📥"/> Contacts from your card ({contacts.length})</div>
           <div className="text-white/40 text-xs">People who shared their details back</div>
         </div>
         <span className="text-white/40">{open?"▾":"▸"}</span>
@@ -5265,15 +5719,151 @@ function MentorSettings({ user, profile, setProfile, showToast, bookingOn, onTur
   );
 }
 
-function LanguageCard(){
+// Google Calendar: connect once, then every confirmed meeting is added (and
+// updated or removed) in the member's Google Calendar automatically.
+const GCAL_FLAG="abaa_gcal_connect";
+async function startGoogleCalendarConnect(){
+  try{ localStorage.setItem(GCAL_FLAG,"1"); }catch(e){}
+  await supabase.auth.signInWithOAuth({ provider:"google", options:{
+    redirectTo: `${window.location.origin}/?bookings=1`,
+    scopes: "https://www.googleapis.com/auth/calendar.events",
+    queryParams: { access_type:"offline", prompt:"consent" },
+  }});
+}
+
+function GoogleCalendarCard({ user, showToast, compact=false }){
+  const [st,setSt]=useState(null); // {connected, available}
+  const [busy,setBusy]=useState(false);
+  async function refresh(){ const r=await callJobs("calendar_status"); setSt(r&&!r.error?r:{connected:false,available:false,offline:true}); }
+  useEffect(()=>{
+    refresh();
+    const h=()=>refresh();
+    window.addEventListener("abaa-gcal-changed",h);
+    return ()=>window.removeEventListener("abaa-gcal-changed",h);
+  },[user?.id]);
+  if(!user||!st||st.offline||(!st.available&&!st.connected)) return null;
+  async function disconnect(){
+    if(!confirm("Stop adding meetings to your Google Calendar?")) return;
+    setBusy(true); const r=await callJobs("calendar_disconnect"); setBusy(false);
+    if(r.error){ showToast(r.error,"error"); return; }
+    showToast("Google Calendar disconnected"); refresh();
+  }
+  return (
+    <Card className={compact?"p-4":"p-5"}>
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{background:"#fff"}}>
+          <svg viewBox="0 0 24 24" className="w-6 h-6" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2.5" fill="#fff" stroke="#4285F4" strokeWidth="1.6"/><path d="M3 8.5h18" stroke="#4285F4" strokeWidth="1.6"/><rect x="7" y="2.5" width="1.8" height="4" rx=".9" fill="#EA4335"/><rect x="15.2" y="2.5" width="1.8" height="4" rx=".9" fill="#34A853"/><text x="12" y="18" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#4285F4" fontFamily="Inter,Arial">31</text></svg>
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="text-white font-semibold text-sm">Google Calendar</div>
+          <div className="text-white/45 text-xs">{st.connected?"✓ On — meetings sync automatically":"Add every confirmed meeting automatically"}</div>
+        </div>
+        {st.connected&&<button type="button" onClick={disconnect} disabled={busy} className="flex-shrink-0 px-3 py-1.5 rounded-full text-[11px] font-semibold text-white/55" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>Turn off</button>}
+      </div>
+      {!st.connected&&!compact&&<div className="text-white/35 text-[11px] mt-3 leading-relaxed">One-time setup. New, changed and cancelled meetings then update in your calendar by themselves — no more tapping "add to calendar".</div>}
+      {!st.connected&&<button type="button" onClick={startGoogleCalendarConnect} className="abaa-gradient w-full mt-3 py-2.5 rounded-2xl text-sm font-bold text-white">Connect calendar</button>}
+    </Card>
+  );
+}
+
+// ── Phone notifications + email preferences ──
+function urlB64ToBytes(b64){ const pad="=".repeat((4-b64.length%4)%4); const raw=atob((b64+pad).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(raw,c=>c.charCodeAt(0)); }
+const isIOSDevice=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const isStandalone=()=>window.matchMedia?.("(display-mode: standalone)").matches||window.navigator.standalone===true;
+
+function Toggle({ on, onClick, label, disabled }){
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} role="switch" aria-checked={!!on} aria-label={label}
+      className="relative flex-shrink-0 w-12 h-7 rounded-full transition-all" style={{background:on?"linear-gradient(135deg,#7c6fe0,#a78bfa)":"rgba(255,255,255,0.12)",opacity:disabled?0.5:1}}>
+      <span className="absolute top-1 w-5 h-5 rounded-full bg-white transition-all" style={{left:on?"26px":"4px",boxShadow:"0 2px 6px rgba(0,0,0,0.3)"}}/>
+    </button>
+  );
+}
+
+function NotificationsCard({ user, profile, setProfile, showToast }){
+  const supported=typeof window!=="undefined"&&"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+  const needsInstall=isIOSDevice()&&!isStandalone();
+  const [pushOn,setPushOn]=useState(false);
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{
+    if(!supported||needsInstall) return;
+    navigator.serviceWorker.getRegistration().then(reg=>reg?.pushManager.getSubscription()).then(sub=>setPushOn(!!sub&&Notification.permission==="granted")).catch(()=>{});
+  },[]);
+  async function turnOn(){
+    setBusy(true);
+    try {
+      const perm=await Notification.requestPermission();
+      if(perm!=="granted"){ showToast("Notifications are blocked — allow them in your phone's settings for this app","error"); setBusy(false); return; }
+      const reg=await navigator.serviceWorker.ready;
+      const key=await callJobs("push_key");
+      if(!key.publicKey) throw new Error(key.error||"Notifications are being switched on — please try again shortly");
+      let sub=await reg.pushManager.getSubscription();
+      if(!sub) sub=await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:urlB64ToBytes(key.publicKey) });
+      const j=sub.toJSON();
+      const {error}=await supabase.from("push_subscriptions").upsert({ user_id:user.id, endpoint:j.endpoint, p256dh:j.keys.p256dh, auth:j.keys.auth },{ onConflict:"endpoint" });
+      if(error) throw new Error(/relation|schema cache/i.test(error.message)?"Notifications are being switched on — please try again shortly":error.message);
+      setPushOn(true);
+      callJobs("push_test",{ lang:getLang() });
+      showToast("Notifications on ✓");
+    } catch(e){ showToast(e.message||"Couldn't turn on notifications","error"); }
+    setBusy(false);
+  }
+  async function turnOff(){
+    setBusy(true);
+    try {
+      const reg=await navigator.serviceWorker.getRegistration();
+      const sub=await reg?.pushManager.getSubscription();
+      if(sub){ await supabase.from("push_subscriptions").delete().eq("endpoint",sub.endpoint); await sub.unsubscribe(); }
+      setPushOn(false); showToast("Notifications off");
+    } catch(e){}
+    setBusy(false);
+  }
+  const digestOn=!profile?.digest_opt_out;
+  async function toggleDigest(){
+    const next=!digestOn;
+    setProfile(p=>({...p,digest_opt_out:!next}));
+    const ok=await saveProfileExtras(user.id,{digest_opt_out:!next},showToast);
+    if(!ok) setProfile(p=>({...p,digest_opt_out:!digestOn}));
+  }
+  return (
+    <Card className="p-5 space-y-4">
+      <div className="text-white font-semibold text-sm">Notifications</div>
+      <div className="flex items-start gap-3">
+        <div className="flex-1 min-w-0">
+          <div className="text-white text-sm">Phone alerts</div>
+          <div className="text-white/40 text-xs mt-0.5">
+            {!supported?"Not supported on this browser"
+              :needsInstall?"On iPhone, first add ABAA to your home screen (Install above), then open it from there"
+              :"New messages, requests, meeting updates and event reminders"}
+          </div>
+        </div>
+        {supported&&!needsInstall&&<Toggle on={pushOn} disabled={busy} label="Phone alerts" onClick={pushOn?turnOff:turnOn}/>}
+      </div>
+      <div className="flex items-start gap-3">
+        <div className="flex-1 min-w-0">
+          <div className="text-white text-sm">Weekly digest email</div>
+          <div className="text-white/40 text-xs mt-0.5">Mondays: people to meet, upcoming events, new perks and asks</div>
+        </div>
+        <Toggle on={digestOn} label="Weekly digest email" onClick={toggleDigest}/>
+      </div>
+      <div className="text-white/30 text-[11px]">Event reminders are emailed the day before and 2 hours before.</div>
+    </Card>
+  );
+}
+
+function LanguageCard({ user }){
   const [lang,setLangState]=useState(getLang());
-  function choose(l){ setLang(l); setLangState(l); }
+  function choose(l){
+    setLang(l); setLangState(l);
+    // Saved to the profile so emails arrive in the same language
+    if(user?.id) supabase.from("profiles").update({lang:l}).eq("id",user.id).then(()=>{},()=>{});
+  }
   return (
     <Card className="p-5">
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-white font-semibold text-sm">Language · 語言</div>
-          <div className="text-white/40 text-xs mt-0.5">Applies on this device</div>
+          <div className="text-white/40 text-xs mt-0.5">Used in the app and your emails</div>
         </div>
         <div className="flex p-1 rounded-full" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}} translate="no">
           {[["en","English"],["zh","繁體中文"]].map(([v,l])=>(
@@ -5307,7 +5897,7 @@ function InstallAppCard({ compact=false }){
     <>
       <div className="rounded-3xl p-4 flex items-center gap-3"
         style={{background:"linear-gradient(135deg,rgba(124,111,224,0.16),rgba(124,185,232,0.06))",border:"1px solid rgba(167,139,250,0.28)"}}>
-        <img src="/icon-192.png" alt="" className="w-11 h-11 rounded-xl flex-shrink-0" style={{boxShadow:"0 6px 18px rgba(124,111,224,0.35)"}}/>
+        <img loading="lazy" decoding="async" src="/icon-192.png" alt="" className="w-11 h-11 rounded-xl flex-shrink-0" style={{boxShadow:"0 6px 18px rgba(124,111,224,0.35)"}}/>
         <div className="flex-1 min-w-0">
           <div className="text-white font-semibold text-sm">Get the ABAA app</div>
           <div className="text-white/45 text-xs">{compact?"Add it to your home screen":"Opens full-screen from your home screen — free, no App Store needed"}</div>
@@ -5360,6 +5950,187 @@ function InstallNudge(){
       <button type="button" onClick={()=>{ setHidden(true); try{ localStorage.setItem("abaa_install_nudge","1"); }catch(e){} }}
         className="absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center text-[10px] text-white/60" style={{background:"#1a1f33",border:`1px solid ${BORDER}`}} aria-label="Dismiss">✕</button>
     </div>
+  );
+}
+
+// ═══ Welcome section for first-time visitors (signed out) ═══
+function usePublicStats(){
+  const [stats,setStats]=useState(null);
+  useEffect(()=>{ supabase.rpc("public_stats").then(({data,error})=>{ if(!error&&data) setStats(data); },()=>{}); },[]);
+  return stats;
+}
+
+function WelcomeHero({ onJoin }){
+  const stats=usePublicStats();
+  const items=[
+    ["users","Find a co-founder","Matched on skills, industry and what you're open to"],
+    ["calendar","Meet at events","Founder events across Melbourne and beyond"],
+    ["card","Your digital card","Free business card with QR and a booking page"],
+  ];
+  return (
+    <div className="rounded-3xl p-6 relative overflow-hidden" style={{background:"linear-gradient(150deg,rgba(124,111,224,0.22),rgba(13,16,36,0.6) 60%,rgba(124,185,232,0.12))",border:"1px solid rgba(167,139,250,0.3)"}}>
+      <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full pointer-events-none" style={{background:"radial-gradient(circle,rgba(167,139,250,0.35),transparent 70%)"}}/>
+      <div className="relative">
+        <div className="text-[#c4b5fd] text-[11px] font-semibold uppercase tracking-[0.18em] mb-2">ABAA Community</div>
+        <h2 className="text-white text-2xl font-bold leading-tight">Where Australian founders find their people</h2>
+        <p className="text-white/55 text-sm mt-2 leading-relaxed">A free network to meet co-founders, partners and customers — online and at events.</p>
+        {stats&&(
+          <div className="grid grid-cols-3 gap-2 mt-5">
+            {[[stats.members,"Members"],[stats.events,"Upcoming events"],[stats.businesses,"Businesses"]].map(([n,l])=>(
+              <div key={l} className="rounded-2xl py-3 text-center" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>
+                <div className="text-white text-xl font-bold">{n??0}</div>
+                <div className="text-white/45 text-[10px] font-medium mt-0.5">{l}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="space-y-3 mt-5">
+          {items.map(([ic,t,d])=>(
+            <div key={t} className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 text-[#c4b5fd]" style={{background:"rgba(124,111,224,0.16)"}}><Ic n={ic} size={17}/></div>
+              <div><div className="text-white text-sm font-semibold">{t}</div><div className="text-white/45 text-xs">{d}</div></div>
+            </div>
+          ))}
+        </div>
+        <button type="button" onClick={onJoin} className="abaa-gradient w-full mt-6 py-3.5 rounded-2xl text-white font-bold text-sm">Join free with Google</button>
+        <a href="/?directory=1" className="block text-center text-[#c4b5fd] text-xs font-semibold mt-3">Browse the business directory →</a>
+      </div>
+    </div>
+  );
+}
+
+// ═══ Public business directory (?directory=1) — members opt in from their Profile ═══
+function parseBusinesses(b){ try{ const a=Array.isArray(b)?b:(b?JSON.parse(b):[]); return a.filter(x=>x&&x.name); }catch(e){ return []; } }
+
+function DirectoryPage(){
+  const [rows,setRows]=useState(null);
+  const [q,setQ]=useState("");
+  const [ind,setInd]=useState("");
+  useEffect(()=>{ supabase.rpc("public_directory").then(({data,error})=>setRows(error?[]:(data||[])),()=>setRows([])); },[]);
+  useEffect(()=>{ document.title="Business Directory — ABAA Community"; },[]);
+  const industries=[...new Set((rows||[]).map(r=>r.industry).filter(Boolean))].sort();
+  const list=(rows||[]).filter(r=>{
+    if(ind&&r.industry!==ind) return false;
+    const s=q.trim().toLowerCase(); if(!s) return true;
+    return [r.name,r.business_name,r.role,r.headline,r.location,r.industry,...parseBusinesses(r.businesses).flatMap(b=>[b.name,b.services])].some(v=>String(v||"").toLowerCase().includes(s));
+  });
+  return (
+    <div className="min-h-screen" style={{background:BG}}>
+      <BgGlow/>
+      <div className="relative z-10 max-w-2xl mx-auto px-5 pt-8 pb-16">
+        <a href="/" className="text-white/45 text-xs font-semibold">‹ ABAA Community</a>
+        <h1 className="text-3xl font-bold leading-tight mt-3" style={{background:"linear-gradient(135deg,#7cb9e8,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Business Directory</h1>
+        <p className="text-white/50 text-sm mt-1">Businesses run by ABAA members</p>
+        <div className="mt-5"><SearchBar value={q} onChange={setQ} placeholder="Search by business, service, suburb…"/></div>
+        {industries.length>1&&(
+          <div className="flex gap-2 overflow-x-auto pb-1 mt-3" style={{scrollbarWidth:"none"}}>
+            <Pill active={!ind} onClick={()=>setInd("")}>All</Pill>
+            {industries.map(i=><Pill key={i} active={ind===i} onClick={()=>setInd(ind===i?"":i)}>{i}</Pill>)}
+          </div>
+        )}
+        <div className="mt-5 space-y-3">
+          {rows===null&&<SkeletonList n={4}/>}
+          {rows&&list.length===0&&<EmptyState emoji="🏢" title={q||ind?"No businesses match":"The directory is just getting started"} body={q||ind?"Try another search.":"Members can list their business from their Profile."}/>}
+          {list.map(r=>{
+            const biz=parseBusinesses(r.businesses);
+            const title=r.business_name||biz[0]?.name||r.name;
+            const site=r.website||biz[0]?.website;
+            return (
+              <div key={r.id} className="rounded-3xl p-4" style={{background:CARD_BG,border:`1px solid ${BORDER}`}}>
+                <div className="flex items-start gap-3">
+                  <Av name={r.name} url={r.avatar_url} color={pal(r.id)} size="md" ring/>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-white font-semibold text-base leading-snug">{title}</div>
+                    <div className="text-white/55 text-xs mt-0.5 truncate">{r.name}{r.role?` · ${r.role}`:""}</div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-white/45 text-xs">
+                      {r.location&&<span className="inline-flex items-center gap-1"><Ic n="pin" size={12}/>{r.location}</span>}
+                      {r.industry&&<span className="inline-flex items-center gap-1"><Ic n="briefcase" size={12}/>{r.industry}</span>}
+                    </div>
+                  </div>
+                </div>
+                {(r.headline||biz.some(b=>b.services))&&<div className="text-white/60 text-xs leading-relaxed mt-3">{r.headline||biz.map(b=>b.services).filter(Boolean).join(" · ")}</div>}
+                {biz.length>1&&<div className="flex flex-wrap gap-1.5 mt-3">{biz.map((b,i)=><span key={i} className="px-2.5 py-1 rounded-full text-[11px]" style={{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.7)",border:`1px solid ${BORDER}`}}>{b.name}</span>)}</div>}
+                <div className="flex gap-2 mt-4">
+                  <a href={`/?card=${r.id}`} className="abaa-gradient flex-1 text-center py-2.5 rounded-2xl text-white text-xs font-bold">View card</a>
+                  {site&&<a href={/^https?:/i.test(site)?site:`https://${site}`} target="_blank" rel="noreferrer" className="flex-1 text-center py-2.5 rounded-2xl text-white/80 text-xs font-semibold" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>Website ↗</a>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-8 rounded-3xl p-5 text-center" style={{background:"rgba(124,111,224,0.08)",border:"1px solid rgba(167,139,250,0.25)"}}>
+          <div className="text-white font-semibold text-sm">Run a business?</div>
+          <div className="text-white/50 text-xs mt-1 mb-4">Join ABAA free and list it here.</div>
+          <a href="/" className="abaa-gradient inline-block px-6 py-2.5 rounded-full text-white text-xs font-bold">Join ABAA Community</a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DirectoryToggleCard({ user, profile, setProfile, showToast }){
+  const on=!!profile?.list_in_directory;
+  async function toggle(){
+    setProfile(p=>({...p,list_in_directory:!on}));
+    const ok=await saveProfileExtras(user.id,{list_in_directory:!on},showToast);
+    if(!ok){ setProfile(p=>({...p,list_in_directory:on})); return; }
+    showToast(on?"Removed from the directory":"Your business is listed ✓");
+  }
+  return (
+    <Card className="p-5">
+      <div className="flex items-start gap-3">
+        <div className="flex-1 min-w-0">
+          <div className="text-white font-semibold text-sm">List my business publicly</div>
+          <div className="text-white/40 text-xs mt-0.5">Shows your business, role, suburb and website in the public directory. Never your email or phone.</div>
+          <a href="/?directory=1" target="_blank" rel="noreferrer" className="inline-block text-[#c4b5fd] text-xs font-semibold mt-2">View the directory ↗</a>
+        </div>
+        <Toggle on={on} label="List my business publicly" onClick={toggle}/>
+      </div>
+    </Card>
+  );
+}
+
+// ═══ Profile strength ring ═══
+function profileChecks(p){
+  const biz=(()=>{ try{ const a=Array.isArray(p?.businesses)?p.businesses:(p?.businesses?JSON.parse(p.businesses):[]); return a.some(x=>x&&x.name); }catch(e){ return false; } })();
+  return [
+    ["Profile photo", !!p?.avatar_url],
+    ["Role", !!p?.role],
+    ["Suburb", !!p?.location],
+    ["Bio", !!(p?.bio&&String(p.bio).trim().length>=20)],
+    ["Skills", !!(p?.skills?.length)],
+    ["Headline", !!p?.headline],
+    ["What you're open to", openToList(p).length>0],
+    ["Your business", !!(p?.business_name||biz||p?.website_url)],
+  ];
+}
+function ProfileStrength({ profile }){
+  const checks=profileChecks(profile);
+  const done=checks.filter(c=>c[1]).length;
+  const pct=Math.round(done/checks.length*100);
+  if(pct>=100) return null;
+  const missing=checks.filter(c=>!c[1]).map(c=>c[0]);
+  const R=26, C=2*Math.PI*R;
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-4">
+        <div className="relative w-16 h-16 flex-shrink-0">
+          <svg viewBox="0 0 64 64" className="w-16 h-16 -rotate-90">
+            <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7c6fe0"/><stop offset="1" stopColor="#7cb9e8"/></linearGradient></defs>
+            <circle cx="32" cy="32" r={R} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6"/>
+            <circle cx="32" cy="32" r={R} fill="none" stroke="url(#ringGrad)" strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C*(1-pct/100)} style={{transition:"stroke-dashoffset .6s ease"}}/>
+          </svg>
+          <div className="absolute inset-0 flex items-center justify-center text-white text-sm font-bold">{pct}%</div>
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="text-white font-semibold text-sm">Profile strength</div>
+          <div className="text-white/45 text-xs mt-0.5">Complete profiles get far more matches and replies.</div>
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {missing.slice(0,3).map(m=><span key={m} className="px-2 py-0.5 rounded-full text-[11px] font-medium" style={{background:"rgba(124,111,224,0.12)",color:"#c4b5fd",border:"1px solid rgba(124,111,224,0.3)"}}>+ {m}</span>)}
+          </div>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -5441,7 +6212,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
 
   if(!user) return (
     <div className="text-center py-20">
-      <div className="text-4xl mb-4">👤</div>
+      <div className="text-4xl mb-4"><Ic e="👤"/></div>
       <div className="text-white/50 text-sm">Sign in to view your profile</div>
     </div>
   );
@@ -5471,7 +6242,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
                 :<span className="px-2.5 py-0.5 rounded-full text-xs font-semibold" style={{background:"rgba(245,158,11,0.15)",color:"#fbbf24",border:"1px solid rgba(245,158,11,0.3)"}}>Pending Approval</span>}
               {profile?.is_admin&&<span className="px-2.5 py-0.5 rounded-full text-xs font-semibold" style={{background:"rgba(124,111,224,0.15)",color:"#a78bfa",border:"1px solid rgba(124,111,224,0.3)"}}>Admin</span>}
             </div>
-            <button onClick={()=>avatarInputRef.current?.click()} className="text-white/40 hover:text-white/70 text-xs mt-2 transition-colors">📷 Change photo</button>
+            <button onClick={()=>avatarInputRef.current?.click()} className="text-white/40 hover:text-white/70 text-xs mt-2 transition-colors"><Ic e="📷"/> Change photo</button>
           </div>
         </div>
       </Card>
@@ -5481,7 +6252,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
         <button onClick={()=>onGoTab&&onGoTab("manage")}
           className="abaa-lift w-full flex items-center gap-3 p-4 rounded-3xl text-left"
           style={{background:"linear-gradient(135deg,rgba(245,158,11,0.14),rgba(245,158,11,0.04))",border:"1px solid rgba(245,158,11,0.3)"}}>
-          <span className="text-xl">⭐</span>
+          <span className="text-xl"><Ic e="⭐"/></span>
           <div className="flex-1 min-w-0">
             <div className="text-white font-bold text-sm">Admin Controls</div>
             <div className="text-white/45 text-xs">Approve members, review reports, view as user</div>
@@ -5490,16 +6261,19 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
         </button>
       )}
 
+      <ProfileStrength profile={{...profile,...form}}/>
+
       <InstallAppCard/>
 
       {/* What I'm open to — shown on my profile and used by the Match filter */}
       <OpenToEditor user={user} profile={profile} setProfile={setProfile} showToast={showToast}/>
+      <DirectoryToggleCard user={user} profile={profile} setProfile={setProfile} showToast={showToast}/>
 
       {/* Scan a business card */}
       {user&&(
         <button onClick={()=>setShowScanner(true)}
           className="abaa-gradient w-full py-3.5 rounded-2xl text-white font-bold flex items-center justify-center gap-2">
-          📷 Scan a Business Card
+          <Ic e="📷"/> Scan a Business Card
         </button>
       )}
       <AnimatePresence>
@@ -5519,7 +6293,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
               src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(`${window.location.origin}${window.location.pathname}?card=${user.id}`)}`}
               alt="My card QR" width={170} height={170}/>
             {(form.qr_logo_url||profile?.avatar_url)&&(
-              <img src={form.qr_logo_url||profile?.avatar_url} alt="" className="absolute top-1/2 left-1/2 rounded-lg"
+              <img loading="lazy" decoding="async" src={form.qr_logo_url||profile?.avatar_url} alt="" className="absolute top-1/2 left-1/2 rounded-lg"
                 style={{width:"40px",height:"40px",transform:"translate(-50%,-50%)",border:"3px solid #fff",objectFit:"cover"}}/>
             )}
           </div>
@@ -5533,14 +6307,14 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
       }}
         className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl font-semibold text-white transition-all"
         style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",boxShadow:"0 8px 24px rgba(124,111,224,0.35)"}}>
-        💳 My Digital Business Card
+        <Ic e="💳"/> My Digital Business Card
       </button>
       <button onClick={()=>{
         const url=`${window.location.origin}${window.location.pathname}?card=${user.id}`;
         navigator.clipboard.writeText(url); showToast("Card link copied — share it anywhere ✓");
       }}
         className="w-full -mt-2 py-2 text-white/40 hover:text-white/70 text-xs transition-colors">
-        🔗 Copy my card link
+        <Ic e="🔗"/> Copy my card link
       </button>
 
       {/* Card brand color picker */}
@@ -5567,7 +6341,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
         <div className="text-white/40 text-xs mb-3">Shows in the centre of your QR. Defaults to your profile photo.</div>
         <div className="flex items-center gap-3">
           {(form.qr_logo_url||profile?.avatar_url)&&(
-            <img src={form.qr_logo_url||profile?.avatar_url} alt="" className="w-12 h-12 rounded-xl object-cover" style={{border:`1px solid ${BORDER}`}}/>
+            <img loading="lazy" decoding="async" src={form.qr_logo_url||profile?.avatar_url} alt="" className="w-12 h-12 rounded-xl object-cover" style={{border:`1px solid ${BORDER}`}}/>
           )}
           <label className="px-4 py-2.5 rounded-2xl text-sm font-semibold cursor-pointer text-white" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}>
             {qrLogoUploading?"Uploading…":(form.qr_logo_url?"Change logo":"Upload logo")}
@@ -5618,7 +6392,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
       <Card className="p-4">
         <div className="text-white font-semibold text-sm mb-1">Card cover image</div>
         <div className="text-white/40 text-xs mb-3">Shows at the top of your digital card. If none, your card colour is used.</div>
-        {form.cover_url&&<img src={form.cover_url} alt="cover" className="w-full h-28 object-cover rounded-2xl mb-3" style={{border:`1px solid ${BORDER}`}}/>}
+        {form.cover_url&&<img loading="lazy" decoding="async" src={form.cover_url} alt="cover" className="w-full h-28 object-cover rounded-2xl mb-3" style={{border:`1px solid ${BORDER}`}}/>}
         <div className="flex gap-2">
           <label className="flex-1 text-center py-2.5 rounded-2xl text-sm font-semibold cursor-pointer text-white" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}>
             {coverUploading?"Uploading…":(form.cover_url?"Change cover":"Upload cover")}
@@ -5652,7 +6426,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
               </div>
               <div className="flex items-center gap-3">
                 {b.logo_url
-                  ? <img src={b.logo_url} alt="" className="w-12 h-12 rounded-xl object-cover flex-shrink-0" style={{border:`1px solid ${BORDER}`}}/>
+                  ? <img loading="lazy" decoding="async" src={b.logo_url} alt="" className="w-12 h-12 rounded-xl object-cover flex-shrink-0" style={{border:`1px solid ${BORDER}`}}/>
                   : <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 text-white/30 text-xs" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>Logo</div>}
                 <label className="text-xs font-semibold cursor-pointer text-purple-300">
                   {b.logo_url?"Change logo":"Upload logo"}
@@ -5683,6 +6457,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
 
       {/* Booking availability (Calendly-style) */}
       <BookingSettings form={form} setForm={setForm}/>
+      <GoogleCalendarCard user={user} showToast={showToast}/>
 
       {/* Upcoming bookings on me */}
       <MyBookings user={user} profile={profile} showToast={showToast}/>
@@ -5797,7 +6572,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
         {section==="contact"&&(
           <motion.div key="ct" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
             <Card className="p-5 space-y-4">
-              <div className="flex items-center justify-between"><span className="text-white font-bold">Contact & Social</span><span className="text-white/30 text-xs px-2.5 py-1 rounded-full" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>🔒 Private details: mutual match only</span></div>
+              <div className="flex items-center justify-between"><span className="text-white font-bold">Contact & Social</span><span className="text-white/30 text-xs px-2.5 py-1 rounded-full" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}><Ic e="🔒"/> Private details: mutual match only</span></div>
               <div className="space-y-1.5">
                 <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Email (from Google)</label>
                 <input value={user?.email||""} disabled className="w-full rounded-2xl px-4 py-3 text-sm opacity-50 cursor-not-allowed" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.5)"}}/>
@@ -5855,14 +6630,15 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
         <Card className="p-4">
           <div className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-3">Your Links</div>
           <div className="flex flex-wrap gap-2">
-            {profile?.linkedin_url&&<a href={profile.linkedin_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-all" style={{background:"rgba(10,102,194,0.2)",color:"#60a5fa",border:"1px solid rgba(10,102,194,0.3)"}}>🔗 LinkedIn</a>}
-            {profile?.website_url&&<a href={profile.website_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-all" style={{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}>🌐 Website</a>}
-            {profile?.whatsapp&&<a href={`https://wa.me/${profile.whatsapp.replace(/[^0-9]/g,"")}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-all" style={{background:"rgba(37,211,102,0.15)",color:"#4ade80",border:"1px solid rgba(37,211,102,0.3)"}}>💬 WhatsApp</a>}
+            {profile?.linkedin_url&&<a href={profile.linkedin_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-all" style={{background:"rgba(10,102,194,0.2)",color:"#60a5fa",border:"1px solid rgba(10,102,194,0.3)"}}><Ic e="🔗"/> LinkedIn</a>}
+            {profile?.website_url&&<a href={profile.website_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-all" style={{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}><Ic e="🌐"/> Website</a>}
+            {profile?.whatsapp&&<a href={`https://wa.me/${profile.whatsapp.replace(/[^0-9]/g,"")}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-all" style={{background:"rgba(37,211,102,0.15)",color:"#4ade80",border:"1px solid rgba(37,211,102,0.3)"}}><Ic e="💬"/> WhatsApp</a>}
           </div>
         </Card>
       )}
 
-      <LanguageCard/>
+      <NotificationsCard user={user} profile={profile} setProfile={setProfile} showToast={showToast}/>
+      <LanguageCard user={user}/>
 
       {/* Logout */}
       <button onClick={()=>supabase.auth.signOut()}
@@ -5920,7 +6696,7 @@ function ManageTab({ showToast, onViewAs, onBack }) {
                     {u.role&&<div className="text-white/30 text-xs">{u.role}</div>}
                   </div>
                   <div className="flex gap-1.5 flex-shrink-0">
-                    {u.is_admin&&<span className="px-2 py-0.5 rounded-full text-[10px] font-semibold" style={{background:"rgba(124,111,224,0.2)",color:"#a78bfa"}}>⭐ Admin</span>}
+                    {u.is_admin&&<span className="px-2 py-0.5 rounded-full text-[10px] font-semibold" style={{background:"rgba(124,111,224,0.2)",color:"#a78bfa"}}><Ic e="⭐"/> Admin</span>}
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold" style={u.is_approved?{background:"rgba(16,185,129,0.15)",color:"#34d399"}:{background:"rgba(245,158,11,0.15)",color:"#fbbf24"}}>{u.is_approved?"Active":"Pending"}</span>
                   </div>
                 </div>
@@ -5931,7 +6707,7 @@ function ManageTab({ showToast, onViewAs, onBack }) {
                 <button onClick={()=>onViewAs&&onViewAs(u)}
                   className="w-full mt-2 py-2.5 rounded-2xl text-sm font-semibold transition-all flex items-center justify-center gap-2"
                   style={{background:"rgba(124,111,224,0.12)",border:"1px solid rgba(124,111,224,0.3)",color:"#a78bfa"}}>
-                  👁 View as this user
+                  <Ic e="👁"/> View as this user
                 </button>
               </div>
             </div>
@@ -5970,7 +6746,7 @@ function ReportsPanel({ showToast }) {
   if(!loaded||reports.length===0) return null;
   return (
     <Card className="p-4 space-y-3" style={{border:"1px solid rgba(239,68,68,0.25)"}}>
-      <div className="text-red-400 font-semibold text-sm">⚐ User Reports ({reports.length})</div>
+      <div className="text-red-400 font-semibold text-sm"><Ic e="⚐"/> User Reports ({reports.length})</div>
       {reports.map(r=>(
         <div key={r.id} className="p-3 rounded-2xl text-sm" style={{background:"rgba(239,68,68,0.06)",border:`1px solid ${BORDER}`}}>
           <div className="text-white"><strong>{r.reported?.name||"Unknown"}</strong> reported by {r.reporter?.name||"someone"}</div>
@@ -6029,7 +6805,7 @@ function OnboardingModal({ user, onComplete }) {
       <motion.div initial={{y:60}} animate={{y:0}} className="w-full max-w-lg overflow-y-auto rounded-t-3xl md:rounded-3xl" style={{maxHeight:"92vh",background:"#0f1320",border:`1px solid ${BORDER}`}}>
         {/* Header */}
         <div className="p-6 pb-4" style={{background:"linear-gradient(135deg,rgba(124,111,224,0.25),rgba(167,139,250,0.12))"}}>
-          <div className="text-3xl mb-2">👋</div>
+          <div className="text-3xl mb-2"><Ic e="👋"/></div>
           <h2 className="text-2xl font-bold text-white">Welcome to CoFounder AI!</h2>
           <p className="text-white/55 text-sm mt-1">Let's set up your profile so others can find you. Step {step} of 3.</p>
           {/* Progress */}
@@ -6051,8 +6827,8 @@ function OnboardingModal({ user, onComplete }) {
                   <div className="relative">
                     <div className="w-24 h-24 rounded-full p-0.5" style={{background:data.avatar_url?"linear-gradient(135deg,#7c6fe0,#ec4899,#f59e0b)":"rgba(255,255,255,0.1)"}}>
                       {data.avatar_url
-                        ? <img src={data.avatar_url} alt="" className="w-full h-full rounded-full object-cover"/>
-                        : <div className="w-full h-full rounded-full flex items-center justify-center text-3xl" style={{background:"rgba(255,255,255,0.05)"}}>📷</div>}
+                        ? <img loading="lazy" decoding="async" src={data.avatar_url} alt="" className="w-full h-full rounded-full object-cover"/>
+                        : <div className="w-full h-full rounded-full flex items-center justify-center text-3xl" style={{background:"rgba(255,255,255,0.05)"}}><Ic e="📷"/></div>}
                     </div>
                     <button onClick={()=>avatarInputRef.current?.click()} disabled={uploadingAvatar}
                       className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full flex items-center justify-center text-white text-sm"
@@ -6285,7 +7061,7 @@ function BookingModal({ host, onClose }) {
             <div className="space-y-3">
               <button onClick={()=>setStep(2)} className="text-purple-300 text-xs">← Back</button>
               <div className="p-3 rounded-2xl text-sm text-white/80" style={{background:"rgba(124,111,224,0.12)",border:"1px solid rgba(124,111,224,0.3)"}}>
-                📅 {fmtDateNice(selSlot)} · {fmtTime12(`${selSlot.getHours()}:${String(selSlot.getMinutes()).padStart(2,"0")}`)} ({duration} min)
+                <Ic e="📅"/> {fmtDateNice(selSlot)} · {fmtTime12(`${selSlot.getHours()}:${String(selSlot.getMinutes()).padStart(2,"0")}`)} ({duration} min)
               </div>
               {me===null?(
                 <div className="text-center py-2">
@@ -6316,10 +7092,11 @@ function BookingModal({ host, onClose }) {
 
           {step===4&&(
             <div className="text-center py-8">
-              <div className="text-5xl mb-4">📨</div>
+              <div className="text-5xl mb-4"><Ic e="📨"/></div>
               <div className="text-white font-bold text-xl mb-2">Request sent!</div>
               <div className="text-white/60 text-sm mb-1">{fmtDateNice(selSlot)} · {fmtTime12(`${selSlot.getHours()}:${String(selSlot.getMinutes()).padStart(2,"0")}`)}</div>
               <div className="text-white/40 text-xs mb-6">{host.name} will confirm your meeting. You'll get an email with the video call link once it's accepted.</div>
+              {me&&<div className="text-left mb-5"><GoogleCalendarCard user={me} showToast={()=>{}} compact/></div>}
               <button onClick={onClose} className="px-8 py-3 rounded-2xl text-white font-semibold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>Done</button>
             </div>
           )}
@@ -6443,9 +7220,9 @@ function BusinessCardPage({ userId }) {
           {/* QR first — scan-ready before any details */}
           <div className="flex flex-col items-center pt-6 pb-4 px-6">
             <div className="relative rounded-2xl overflow-hidden" style={{padding:"10px",background:"#fff"}}>
-              <img src={qrUrl} alt="QR code" width={190} height={190}/>
+              <img loading="lazy" decoding="async" src={qrUrl} alt="QR code" width={190} height={190}/>
               {(p.qr_logo_url||p.avatar_url)&&(
-                <img src={p.qr_logo_url||p.avatar_url} alt="" className="absolute top-1/2 left-1/2 rounded-lg"
+                <img loading="lazy" decoding="async" src={p.qr_logo_url||p.avatar_url} alt="" className="absolute top-1/2 left-1/2 rounded-lg"
                   style={{width:"44px",height:"44px",transform:"translate(-50%,-50%)",border:"3px solid #fff",objectFit:"cover"}}/>
               )}
             </div>
@@ -6454,7 +7231,7 @@ function BusinessCardPage({ userId }) {
 
           {/* Cover image (or brand colour) — Blinq style */}
           <div className="relative" style={{height:"140px",background: p.cover_url?`#0f1320`:brandGrad}}>
-            {p.cover_url&&<img src={p.cover_url} alt="" className="w-full h-full object-cover"/>}
+            {p.cover_url&&<img loading="lazy" decoding="async" src={p.cover_url} alt="" className="w-full h-full object-cover"/>}
           </div>
           {/* Avatar overlapping the cover */}
           <div className="px-6 -mt-12 relative">
@@ -6464,7 +7241,7 @@ function BusinessCardPage({ userId }) {
           <div className="px-6 pt-3 pb-1">
             <div className="text-white font-bold text-2xl flex items-center gap-2">{p.name}<VerifiedBadge verified={p.verified} size="lg"/></div>
             {p.role&&<div className="text-white/60 text-sm mt-1">{p.role}</div>}
-            {p.location&&<div className="text-white/40 text-xs mt-2">📍 {p.location}</div>}
+            {p.location&&<div className="text-white/40 text-xs mt-2"><Ic e="📍"/> {p.location}</div>}
             {p.headline&&<div className="text-white/55 text-sm mt-3 italic">"{p.headline}"</div>}
           </div>
 
@@ -6474,8 +7251,8 @@ function BusinessCardPage({ userId }) {
             {/* Quick facts */}
             {(p.experience>0||p.availability)&&(
               <div className="flex flex-wrap gap-2">
-                {p.experience>0&&<span className="px-3 py-1.5 rounded-full text-xs font-medium" style={{background:"rgba(255,255,255,0.06)",color:"rgba(255,255,255,0.7)",border:`1px solid ${BORDER}`}}>💼 {p.experience} yrs experience</span>}
-                {p.availability&&<span className="px-3 py-1.5 rounded-full text-xs font-medium" style={{background:`${brandHex}22`,color:brandHex,border:`1px solid ${brandHex}44`}}>🟢 {p.availability}</span>}
+                {p.experience>0&&<span className="px-3 py-1.5 rounded-full text-xs font-medium" style={{background:"rgba(255,255,255,0.06)",color:"rgba(255,255,255,0.7)",border:`1px solid ${BORDER}`}}><Ic e="💼"/> {p.experience} yrs experience</span>}
+                {p.availability&&<span className="px-3 py-1.5 rounded-full text-xs font-medium" style={{background:`${brandHex}22`,color:brandHex,border:`1px solid ${brandHex}44`}}><Ic e="🟢"/> {p.availability}</span>}
               </div>
             )}
 
@@ -6492,40 +7269,40 @@ function BusinessCardPage({ userId }) {
                   <div key={i} className="rounded-2xl p-4" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
                     <div className="flex items-center gap-3">
                       {b.logo_url
-                        ? <img src={b.logo_url} alt="" className="w-12 h-12 rounded-xl object-cover flex-shrink-0" style={{border:`1px solid ${BORDER}`}}/>
+                        ? <img loading="lazy" decoding="async" src={b.logo_url} alt="" className="w-12 h-12 rounded-xl object-cover flex-shrink-0" style={{border:`1px solid ${BORDER}`}}/>
                         : <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 text-white font-bold" style={{background:brandGrad}}>{(b.name||"B")[0]}</div>}
                       <div className="min-w-0">
                         <div className="text-white font-semibold text-sm truncate">{b.name}</div>
                         {b.services&&<div className="text-white/50 text-xs">{b.services}</div>}
                       </div>
                     </div>
-                    {b.address&&<div className="text-white/40 text-xs mt-2">📍 {b.address}</div>}
-                    {b.website&&<a href={b.website.startsWith("http")?b.website:`https://${b.website}`} target="_blank" rel="noreferrer" className="inline-block text-xs mt-2 font-medium" style={{color:brandHex}}>🌐 {b.website.replace(/^https?:\/\//,"")}</a>}
+                    {b.address&&<div className="text-white/40 text-xs mt-2"><Ic e="📍"/> {b.address}</div>}
+                    {b.website&&<a href={b.website.startsWith("http")?b.website:`https://${b.website}`} target="_blank" rel="noreferrer" className="inline-block text-xs mt-2 font-medium" style={{color:brandHex}}><Ic e="🌐"/> {b.website.replace(/^https?:\/\//,"")}</a>}
                   </div>
                 ))}
               </div>
             )}
             {/* Contact buttons */}
             <div className="space-y-2">
-              {p.mobile&&<a href={`tel:${p.mobile}`} className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-white/80" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>📱 <span>{p.mobile}</span></a>}
-              {p.email&&<a href={`mailto:${p.email}`} className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-white/80" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>📧 <span className="truncate">{p.email}</span></a>}
-              {p.whatsapp&&<a href={`https://wa.me/${p.whatsapp.replace(/[^0-9]/g,"")}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium" style={{background:"rgba(37,211,102,0.12)",border:"1px solid rgba(37,211,102,0.25)",color:"#4ade80"}}>💬 <span>WhatsApp</span></a>}
-              {p.wechat&&<div className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-white/80" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>🟢 <span>WeChat: {p.wechat}</span></div>}
-              {p.linkedin_url&&<a href={p.linkedin_url} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium" style={{background:"rgba(10,102,194,0.15)",border:"1px solid rgba(10,102,194,0.3)",color:"#60a5fa"}}>🔗 <span>LinkedIn</span></a>}
-              {p.website_url&&<a href={p.website_url} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-white/80" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>🌐 <span className="truncate">{p.website_url.replace(/^https?:\/\//,"")}</span></a>}
+              {p.mobile&&<a href={`tel:${p.mobile}`} className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-white/80" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}><Ic e="📱"/> <span>{p.mobile}</span></a>}
+              {p.email&&<a href={`mailto:${p.email}`} className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-white/80" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}><Ic e="📧"/> <span className="truncate">{p.email}</span></a>}
+              {p.whatsapp&&<a href={`https://wa.me/${p.whatsapp.replace(/[^0-9]/g,"")}`} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium" style={{background:"rgba(37,211,102,0.12)",border:"1px solid rgba(37,211,102,0.25)",color:"#4ade80"}}><Ic e="💬"/> <span>WhatsApp</span></a>}
+              {p.wechat&&<div className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-white/80" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}><Ic e="🟢"/> <span>WeChat: {p.wechat}</span></div>}
+              {p.linkedin_url&&<a href={p.linkedin_url} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium" style={{background:"rgba(10,102,194,0.15)",border:"1px solid rgba(10,102,194,0.3)",color:"#60a5fa"}}><Ic e="🔗"/> <span>LinkedIn</span></a>}
+              {p.website_url&&<a href={p.website_url} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-white/80" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}><Ic e="🌐"/> <span className="truncate">{p.website_url.replace(/^https?:\/\//,"")}</span></a>}
             </div>
 
             {/* Save contact */}
             {p.booking_enabled&&(
-              <button onClick={()=>setShowBooking(true)} className="w-full py-3 rounded-2xl text-white font-bold" style={{background:brandGrad,boxShadow:`0 8px 24px ${brandHex}55`}}>📅 Book a meeting</button>
+              <button onClick={()=>setShowBooking(true)} className="w-full py-3 rounded-2xl text-white font-bold" style={{background:brandGrad,boxShadow:`0 8px 24px ${brandHex}55`}}><Ic e="📅"/> Book a meeting</button>
             )}
-            <button onClick={saveContact} className="w-full py-3 rounded-2xl text-white font-semibold" style={{background:p.booking_enabled?"rgba(255,255,255,0.08)":brandGrad,border:p.booking_enabled?`1px solid ${BORDER}`:"none"}}>💾 Save to Contacts</button>
+            <button onClick={saveContact} className="w-full py-3 rounded-2xl text-white font-semibold" style={{background:p.booking_enabled?"rgba(255,255,255,0.08)":brandGrad,border:p.booking_enabled?`1px solid ${BORDER}`:"none"}}><Ic e="💾"/> Save to Contacts</button>
 
             {/* Connect on ABAA — view full profile & connect */}
             <a href={`${window.location.origin}?connect=${p.id}`}
               className="block w-full text-center py-3 rounded-2xl text-white font-bold"
               style={{background:brandGrad,boxShadow:`0 8px 24px ${brandHex}55`}}>
-              🤝 Connect with {(p.name||"them").split(" ")[0]} on ABAA
+              <Ic e="🤝"/> Connect with {(p.name||"them").split(" ")[0]} on ABAA
             </a>
 
             {/* Extra links the user added */}
@@ -6558,11 +7335,11 @@ function BusinessCardPage({ userId }) {
               </button>
               <div className="w-full">
                 <button disabled className="w-full py-3 rounded-2xl text-sm font-semibold cursor-not-allowed" style={{background:"rgba(255,255,255,0.03)",border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.35)"}}>
-                  🎟️ Add to Apple / Google Wallet
+                  <Ic e="🎟️"/> Add to Apple / Google Wallet
                 </button>
                 <div className="text-center text-white/30 text-xs mt-1.5">Wallet feature coming soon</div>
               </div>
-              {views!=null&&views>0&&<div className="text-white/30 text-xs">👁 Viewed {views} time{views===1?"":"s"}</div>}
+              {views!=null&&views>0&&<div className="text-white/30 text-xs"><Ic e="👁"/> Viewed {views} time{views===1?"":"s"}</div>}
             </div>
           </div>
         </motion.div>
@@ -6571,7 +7348,7 @@ function BusinessCardPage({ userId }) {
         <motion.div initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.3}} className="mt-6 text-center">
           <div className="text-white/50 text-sm mb-3">Want a free digital business card like this?</div>
           <a href={window.location.origin} className="inline-block px-6 py-3.5 rounded-2xl text-white font-bold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",boxShadow:"0 8px 24px rgba(124,111,224,0.4)"}}>
-            ✨ Create Your Own — Free
+            <Ic e="✨"/> Create Your Own — Free
           </a>
           <div className="text-white/30 text-xs mt-3">Join our founder community to create yours</div>
         </motion.div>
@@ -6587,10 +7364,10 @@ function BusinessCardPage({ userId }) {
             className="w-full md:max-w-sm rounded-t-3xl md:rounded-3xl p-6" style={{background:"#0f1320",border:`1px solid ${BORDER}`}}>
             {exchangeSent?(
               <div className="text-center py-6">
-                <div className="text-4xl mb-3">✅</div>
+                <div className="text-4xl mb-3"><Ic e="✅"/></div>
                 <div className="text-white font-bold text-lg mb-2">Details sent to {p.name}!</div>
                 <div className="text-white/50 text-sm mb-6">They'll be in touch. Want your own digital card too?</div>
-                <a href={window.location.origin} className="inline-block px-6 py-3 rounded-2xl text-white font-bold" style={{background:brandGrad}}>✨ Create Your Own — Free</a>
+                <a href={window.location.origin} className="inline-block px-6 py-3 rounded-2xl text-white font-bold" style={{background:brandGrad}}><Ic e="✨"/> Create Your Own — Free</a>
               </div>
             ):(
               <>
@@ -6647,7 +7424,7 @@ function PublicEventPage({ eventId }){
   if(ev===undefined) return <div className="min-h-screen flex items-center justify-center" style={{background:BG}}><div className="text-white/40 text-sm">Loading event…</div></div>;
   if(ev===null) return (
     <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center" style={{background:BG}}>
-      <div className="text-5xl mb-4">🔍</div>
+      <div className="text-5xl mb-4"><Ic e="🔍"/></div>
       <div className="text-white font-bold text-xl mb-2">Event not found</div>
       <div className="text-white/40 text-sm mb-6">This event may have been removed or the link is incorrect.</div>
       <a href={window.location.origin} className="px-6 py-3 rounded-2xl text-white font-semibold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>Explore ABAA Events</a>
@@ -6671,7 +7448,7 @@ function PublicEventPage({ eventId }){
                   <div className="text-white/85 text-sm mt-2">{d.toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long"})}</div>
                 </div>
               </div>
-            ) : <img src={ev.cover_url} alt={ev.title} className="w-full h-full object-cover"/>}
+            ) : <img loading="lazy" decoding="async" src={ev.cover_url} alt={ev.title} className="w-full h-full object-cover"/>}
           </div>
 
           <div className="p-6 space-y-5">
@@ -6683,7 +7460,7 @@ function PublicEventPage({ eventId }){
             {/* When & where */}
             <div className="space-y-3">
               <div className="flex items-start gap-3">
-                <span className="text-lg">📅</span>
+                <span className="text-lg"><Ic e="📅"/></span>
                 <div>
                   <div className="text-white/40 text-xs">When</div>
                   <div className="text-white text-sm font-medium">{d.toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</div>
@@ -6691,7 +7468,7 @@ function PublicEventPage({ eventId }){
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <span className="text-lg">📍</span>
+                <span className="text-lg"><Ic e="📍"/></span>
                 <div>
                   <div className="text-white/40 text-xs">Where</div>
                   <div className="text-white text-sm font-medium">{ev.hide_location?"Revealed after your registration is approved":(ev.location||"TBA")}</div>
@@ -6739,7 +7516,7 @@ function PublicEventPage({ eventId }){
             {/* Actions */}
             <div className="space-y-2 pt-2" style={{borderTop:`1px solid ${BORDER}`}}>
               <button onClick={()=>downloadEventICS(ev)} className="w-full py-3 rounded-2xl text-white text-sm font-semibold" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}>
-                📅 Add to Calendar
+                <Ic e="📅"/> Add to Calendar
               </button>
               <button onClick={async()=>{
                 try {
@@ -6751,7 +7528,7 @@ function PublicEventPage({ eventId }){
               </button>
               {!past&&(
                 <a href={window.location.origin} className="block w-full text-center py-3.5 rounded-2xl text-white font-bold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",boxShadow:"0 8px 24px rgba(124,111,224,0.4)"}}>
-                  ✨ Sign in to Register
+                  <Ic e="✨"/> Sign in to Register
                 </a>
               )}
             </div>
@@ -6813,6 +7590,10 @@ export default function App() {
   // ── Unsubscribe route ──
   const unsubEmail = (()=>{ try { return new URLSearchParams(window.location.search).get("unsub"); } catch(e){ return null; } })();
   if(unsubEmail) return <UnsubscribePage email={unsubEmail}/>;
+
+  // ── Public business directory — no login required ──
+  const directoryRoute = (()=>{ try { return new URLSearchParams(window.location.search).has("directory"); } catch(e){ return false; } })();
+  if(directoryRoute) return <DirectoryPage/>;
 
   // ── Public Event page — no login required ──
   const publicEventId = new URLSearchParams(window.location.search).get("event");
@@ -6884,6 +7665,11 @@ export default function App() {
       catch(e){ return []; }
     }
     async function loadNotif(){
+      // Fast path: one database call (my_badge_counts). Falls back to the old method if unavailable.
+      try {
+        const {data,error}=await supabase.rpc("my_badge_counts");
+        if(!error&&data){ if(!cancelled) setNotif({partner:data.partner||0,project:data.project||0,events:data.events||0,messages:data.messages||0,bookings:data.bookings||0}); return; }
+      } catch(e){}
       try {
         // Incoming partner requests awaiting MY response (not ones I sent to myself)
         const {data:pr}=await supabase.from("match_requests").select("id,from_user_id").eq("to_user_id",uid).eq("status","pending");
@@ -6909,14 +7695,31 @@ export default function App() {
       } catch(e){}
     }
     loadNotif();
-    const iv=setInterval(loadNotif,8000);
-    return ()=>{ cancelled=true; clearInterval(iv); };
+    const stop=startLive(`badges-${uid}`,
+      [{table:"match_requests"},{table:"messages"},{table:"bookings",filter:`host_id=eq.${uid}`},{table:"project_requests",filter:`owner_id=eq.${uid}`},{table:"event_attendees"}],
+      loadNotif,{fast:15000,slow:45000});
+    return ()=>{ cancelled=true; stop(); };
   },[session]);
 
   useEffect(()=>{
     supabase.auth.getSession().then(({data:{session}})=>{ setSession(session); if(session) loadProfile(session.user); });
     const{data:{subscription}}=supabase.auth.onAuthStateChange((event,s)=>{
       setSession(s);
+      // Returning from "Connect Google Calendar": hand the calendar permission to the server once
+      try {
+        if(s?.provider_refresh_token && localStorage.getItem(GCAL_FLAG)==="1"){
+          localStorage.removeItem(GCAL_FLAG);
+          setTimeout(async()=>{
+            const r=await callJobs("calendar_connect",{ refresh_token:s.provider_refresh_token });
+            if(r.error) showToastRef.current?.(r.error,"error");
+            else showToastRef.current?.(r.synced?`Google Calendar connected ✓ — ${r.synced} meeting${r.synced===1?"":"s"} added`:"Google Calendar connected ✓");
+            window.dispatchEvent(new Event("abaa-gcal-changed"));
+          },300);
+        } else if(s && event==="SIGNED_IN" && localStorage.getItem(GCAL_FLAG)==="1"){
+          localStorage.removeItem(GCAL_FLAG);
+          setTimeout(()=>showToastRef.current?.("Google didn't give calendar access — please try Connect again","error"),300);
+        }
+      } catch(e){}
       if(s){
         // Only treat SIGNED_IN / INITIAL_SESSION as a real login; ignore TOKEN_REFRESHED etc.
         const isFreshLogin = event==="SIGNED_IN" || event==="INITIAL_SESSION";
@@ -6948,6 +7751,12 @@ export default function App() {
     processedUserRef.current=u.id;
     if(u.email===ADMIN_EMAIL&&!data?.is_admin){ await supabase.from("profiles").update({is_admin:true,is_approved:true}).eq("id",u.id); data={...data,is_admin:true,is_approved:true}; }
     setProfile(data);
+    // Language: a choice made on this device wins and is saved for emails;
+    // otherwise follow the language saved on the profile (e.g. chosen on another phone).
+    try {
+      if(hasChosenLang()){ const l=getLang(); if(data && data.lang!==l) supabase.from("profiles").update({lang:l}).eq("id",u.id).then(()=>{},()=>{}); }
+      else if(data?.lang==="zh") setLang("zh");
+    } catch(e){}
     if((isNew || !data?.role || !data?.bio || !(data?.skills?.length)) && u.email!==ADMIN_EMAIL){
       setShowOnboard(true);
     }
@@ -7040,12 +7849,12 @@ export default function App() {
           <span className="text-white font-bold">CoFounder AI</span>
           <button onClick={()=>setShowSearch(true)} className="ml-3 w-9 h-9 rounded-xl flex items-center justify-center transition-colors"
             style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}} title="Search everything">
-            <span className="text-sm">🔍</span>
+            <span className="text-sm"><Ic e="🔍"/></span>
           </button>
           {user&&(
             <button onClick={()=>setShowNotifs(true)} className="relative w-9 h-9 rounded-xl flex items-center justify-center transition-colors"
               style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>
-              <span className="text-sm">🔔</span>
+              <span className="text-sm"><Ic e="🔔"/></span>
               {(notif.partner+notif.project+notif.events+notif.messages+notif.bookings)>0&&(
                 <span className="abaa-pulse absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center text-[9px] font-bold text-white" style={{background:"#ef4444"}}>
                   {Math.min(9,notif.partner+notif.project+notif.events+notif.messages+notif.bookings)}{(notif.partner+notif.project+notif.events+notif.messages+notif.bookings)>9?"+":""}
@@ -7083,7 +7892,7 @@ export default function App() {
       {viewAs&&(
         <div className="sticky top-0 z-40 flex items-center justify-between gap-3 px-5 py-3" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-white text-lg">👁</span>
+            <span className="text-white text-lg"><Ic e="👁"/></span>
             <div className="min-w-0">
               <div className="text-white font-bold text-sm truncate">Viewing as {viewAs.name||viewAs.email}</div>
               <div className="text-white/80 text-xs truncate">Admin view-as mode · changes affect this user</div>
