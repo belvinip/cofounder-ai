@@ -1902,18 +1902,38 @@ function sendCardInvite({ user, profile, name, email }){
 }
 
 // Save one scanned card to the portal; invite if they're not a member yet
-async function saveScannedCard({ user, profile, fields, note, invite=true }){
+// Keep a copy of the card photo (private: only the person who scanned it can see it)
+async function uploadCardImage(userId, file){
+  if(!file) return null;
+  try{
+    const blob=await shrinkPhoto(file);
+    const path=`${userId}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+    const {error}=await supabase.storage.from("card-scans").upload(path,blob,{contentType:"image/jpeg",upsert:false});
+    return error?null:path;
+  }catch(e){ return null; }
+}
+
+async function saveScannedCard({ user, profile, fields, note, invite=true, imageFile=null }){
   const f={...EMPTY_CARD,...fields};
   const email=String(f.email||"").trim();
   const match=await findMemberForCard(f);
   const before=(!match&&email&&invite)?await alreadyInvitedBy(user.id,email):false;
-  const {error}=await supabase.from("scanned_contacts").insert({
+  const imagePath=await uploadCardImage(user.id,imageFile);
+  const row={
     owner_id:user.id, name:String(f.name).trim(), email:email||null,
     mobile:String(f.mobile||"").trim()||null, company:String(f.company||"").trim()||null,
     title:String(f.title||"").trim()||null, website:String(f.website||"").trim()||null,
     note:String(note??f.note??"").trim()||null, matched_profile_id:match?.id||null,
-  });
-  if(error) throw error;
+  };
+  if(imagePath) row.card_image_path=imagePath;
+  let {error}=await supabase.from("scanned_contacts").insert(row);
+  if(error&&imagePath&&/card_image_path/.test(error.message||"")){
+    // Database not updated yet: still save the contact, just without the photo
+    delete row.card_image_path;
+    supabase.storage.from("card-scans").remove([imagePath]).catch(()=>{});
+    ({error}=await supabase.from("scanned_contacts").insert(row));
+  }
+  if(error){ if(imagePath) supabase.storage.from("card-scans").remove([imagePath]).catch(()=>{}); throw error; }
   let invited=false;
   if(!match&&email&&invite&&!before){ await sendCardInvite({user,profile,name:f.name,email}); invited=true; }
   return { match, invited, repeat:!match&&!!email&&invite&&before };
@@ -2010,7 +2030,7 @@ function BatchCardScanner({ user, profile, showToast, onClose, onSaved, onBack }
     for(let n=0;n<valid.length;n++){
       const it=valid[n];
       try{
-        const r=await saveScannedCard({ user, profile, fields:it.fields, note:note||it.fields.note, invite:it.invite });
+        const r=await saveScannedCard({ user, profile, fields:it.fields, note:note||it.fields.note, invite:it.invite, imageFile:it.file });
         res.saved.push({...it.fields,note:note||it.fields.note});
         if(r.match) res.members.push(r.match);
         if(r.invited){ res.invited++; await new Promise(x=>setTimeout(x,650)); } // gentle on the email service
@@ -2202,9 +2222,11 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
   const [batch,setBatch]=useState(false); // scanning several cards at once
   const [invitedNow,setInvitedNow]=useState(false);
   const fileRef=useRef();
+  const photoRef=useRef(null); // the card photo, saved with the contact
 
   async function handleImage(file){
     if(!file) return;
+    photoRef.current=file;
     setStep("reading"); setProgress(0);
     try{
       const Tesseract=(await import("tesseract.js")).default;
@@ -2226,7 +2248,7 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
     }
     setSaving(true);
     try{
-      const r=await saveScannedCard({ user, profile, fields, note:fields.note, invite:true });
+      const r=await saveScannedCard({ user, profile, fields, note:fields.note, invite:true, imageFile:photoRef.current });
       setInvitedNow(r.invited);
       if(r.match){ setExisting(r.match); setStep("matched"); }
       else setStep("done");
@@ -2332,7 +2354,7 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
               <button onClick={save} disabled={saving} className="abaa-gradient w-full py-3.5 rounded-2xl text-white font-bold" style={{opacity:saving?0.6:1}}>
                 {saving?"Saving…":"Save contact"}
               </button>
-              <button onClick={()=>setStep("capture")} className="w-full text-center text-white/35 text-xs py-1">↺ Scan a different card</button>
+              <button onClick={()=>{ photoRef.current=null; setStep("capture"); }} className="w-full text-center text-white/35 text-xs py-1">↺ Scan a different card</button>
             </div>
           )}
 
@@ -2368,7 +2390,7 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
                   : <>Saved to your contacts. Add an email next time and we'll send them your details automatically.</>}
               </div>
               <button type="button" onClick={()=>downloadVcf([fields])} className="w-full py-3 rounded-2xl text-white/80 text-sm font-semibold mb-2" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}><Ic n="download"/> Save to phone contacts</button>
-              <button onClick={()=>{ setFields({name:"",email:"",mobile:"",company:"",title:"",website:"",note:""}); setStep("capture"); }}
+              <button onClick={()=>{ photoRef.current=null; setFields({name:"",email:"",mobile:"",company:"",title:"",website:"",note:""}); setStep("capture"); }}
                 className="abaa-gradient w-full py-3 rounded-2xl text-white font-bold mb-2"><Ic e="📷"/> Scan another card</button>
               <button onClick={onClose} className="w-full py-2.5 text-white/45 text-sm">Done</button>
             </div>
@@ -2383,6 +2405,16 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
 function ScannedContacts({ user, refreshKey }){
   const [items,setItems]=useState([]);
   const [open,setOpen]=useState(false);
+  const [thumbs,setThumbs]=useState({}); // card_image_path -> temporary link
+  const [viewing,setViewing]=useState(null);
+  useEffect(()=>{
+    if(!open) return;
+    const paths=items.map(c=>c.card_image_path).filter(p=>p&&!thumbs[p]);
+    if(!paths.length) return;
+    supabase.storage.from("card-scans").createSignedUrls(paths,60*60)
+      .then(({data})=>{ if(data) setThumbs(t=>{ const n={...t}; data.forEach(d=>{ if(d.signedUrl) n[d.path]=d.signedUrl; }); return n; }); })
+      .catch(()=>{});
+  },[open,items]);
   useEffect(()=>{
     if(!user) return;
     supabase.from("scanned_contacts").select("*, matched:profiles!scanned_contacts_matched_profile_id_fkey(id,name,avatar_url,role,verified)")
@@ -2411,8 +2443,13 @@ function ScannedContacts({ user, refreshKey }){
           )}
           {items.map(c=>(
             <div key={c.id} className="p-3 rounded-2xl" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
+              <div className="flex items-center gap-3">
+                {c.card_image_path&&thumbs[c.card_image_path]&&(
+                  <button type="button" onClick={()=>setViewing(thumbs[c.card_image_path])} className="flex-shrink-0" aria-label="View business card">
+                    <img loading="lazy" decoding="async" src={thumbs[c.card_image_path]} alt="" className="w-16 h-11 rounded-lg object-cover" style={{border:`1px solid ${BORDER}`}}/>
+                  </button>
+                )}
+                <div className="min-w-0 flex-1">
                   <div className="text-white text-sm font-semibold truncate flex items-center gap-1.5">
                     {c.name}
                     {c.matched&&<span className="text-[9px] px-1.5 py-0.5 rounded-full" style={{background:"rgba(52,211,153,0.15)",color:"#34d399"}}>ABAA member</span>}
@@ -2433,6 +2470,12 @@ function ScannedContacts({ user, refreshKey }){
               </div>
             </div>
           ))}
+        </div>
+      )}
+      {viewing&&(
+        <div className="fixed inset-0 !m-0 z-[96] flex items-center justify-center bg-black/90 p-4" onClick={()=>setViewing(null)}>
+          <img src={viewing} alt="Business card" className="max-w-full max-h-[85vh] rounded-2xl object-contain"/>
+          <button type="button" onClick={()=>setViewing(null)} className="absolute top-4 right-4 w-10 h-10 rounded-full text-white text-lg" style={{background:"rgba(255,255,255,0.12)"}} aria-label="Close">✕</button>
         </div>
       )}
     </Card>
