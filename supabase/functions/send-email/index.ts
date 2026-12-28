@@ -40,6 +40,103 @@ function wrap(title: string, body: string, cta?: { label: string; url: string },
     </div></body></html>`;
 }
 
+// ── Card-exchange invite: its own light, premium layout (renders well in Gmail, Outlook, Apple Mail) ──
+const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const clean = (v: unknown) => esc(String(v ?? "").trim().slice(0, 120));
+const safeUrl = (v: unknown) => { const u = String(v ?? "").trim(); return /^https:\/\//i.test(u) ? esc(u) : ""; };
+const extUrl = (v: unknown) => { let u = String(v ?? "").trim(); if (!u) return ""; if (!/^https?:\/\//i.test(u)) u = "https://" + u; return /^https?:\/\/[^\s<>"']+$/i.test(u) ? esc(u) : ""; };
+
+function cardExchangeEmail(d: any): string {
+  const name = clean(d.fromName) || "An ABAA member";
+  const first = clean(String(d.theirName || "").split(/\s+/)[0]) || "there";
+  const role = [clean(d.fromRole), clean(d.fromCompany)].filter(Boolean).join(" &middot; ");
+  const headline = clean(d.fromHeadline);
+  const photo = safeUrl(d.fromPhoto);
+  const initials = esc(String(d.fromName || "A").trim().split(/\s+/).map((w: string) => w[0] || "").join("").slice(0, 2).toUpperCase());
+  const cardUrl = safeUrl(d.cardUrl) || APP_URL;
+  const bookingUrl = safeUrl(d.bookingUrl);
+  const joinUrl = safeUrl(d.joinUrl) || APP_URL;
+  const unsubUrl = safeUrl(d.unsubUrl);
+  const row = (label: string, value: string, href = "") => value ? `
+    <tr><td style="padding:7px 0;color:#8a8fa3;font-size:12px;width:92px;vertical-align:top;text-transform:uppercase;letter-spacing:.06em;">${label}</td>
+    <td style="padding:7px 0;font-size:14px;color:#1c1f2b;">${href ? `<a href="${href}" style="color:#5b4fd6;text-decoration:none;">${value}</a>` : value}</td></tr>` : "";
+  const mobileDigits = String(d.fromMobile || "").replace(/[^\d+]/g, "");
+  const waDigits = String(d.fromWhatsapp || "").replace(/[^\d]/g, "");
+  const web = extUrl(d.fromWebsite), li = extUrl(d.fromLinkedin);
+  const email = clean(d.fromEmail);
+  const btn = (label: string, url: string, primary = true) => `
+    <a href="${url}" style="display:block;text-align:center;padding:14px 20px;border-radius:12px;font-size:15px;font-weight:600;text-decoration:none;${primary
+      ? "background:#5b4fd6;background-image:linear-gradient(135deg,#6d5fe6,#9b7bf7);color:#ffffff;"
+      : "background:#ffffff;color:#5b4fd6;border:1px solid #d9d4fb;"}">${label}</a>`;
+  const perk = (title: string, text: string) => `
+    <tr><td style="padding:0 0 14px 0;vertical-align:top;width:28px;"><div style="width:20px;height:20px;border-radius:10px;background:#efecff;color:#5b4fd6;font-size:12px;line-height:20px;text-align:center;font-weight:700;">&#10003;</div></td>
+    <td style="padding:0 0 14px 0;font-size:14px;line-height:1.5;color:#4a4f63;"><strong style="color:#1c1f2b;">${title}</strong> &mdash; ${text}</td></tr>`;
+
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#f3f2f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<div style="display:none;max-height:0;overflow:hidden;">${name} saved your card and shared their details with you.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f2f8;"><tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+
+  <tr><td style="padding:0 4px 18px 4px;font-size:13px;font-weight:700;letter-spacing:.14em;color:#5b4fd6;text-transform:uppercase;">ABAA Community</td></tr>
+
+  <tr><td style="background:#ffffff;border-radius:20px;padding:32px 28px;box-shadow:0 1px 3px rgba(20,20,50,.06);">
+    <div style="font-size:22px;font-weight:700;color:#1c1f2b;line-height:1.3;">Great to meet you, ${first}</div>
+    <div style="font-size:15px;color:#4a4f63;line-height:1.6;margin-top:10px;">${name} saved your business card and wanted you to have their details too &mdash; so you can stay in touch easily.</div>
+
+    <!-- Their card -->
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;border:1px solid #ebe9f5;border-radius:16px;">
+      <tr><td style="padding:22px 22px 6px 22px;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="vertical-align:middle;padding-right:14px;">${photo
+            ? `<img src="${photo}" width="60" height="60" alt="" style="display:block;width:60px;height:60px;border-radius:30px;object-fit:cover;">`
+            : `<div style="width:60px;height:60px;border-radius:30px;background:#5b4fd6;background-image:linear-gradient(135deg,#6d5fe6,#9b7bf7);color:#fff;font-size:20px;font-weight:700;line-height:60px;text-align:center;">${initials}</div>`}</td>
+          <td style="vertical-align:middle;">
+            <div style="font-size:18px;font-weight:700;color:#1c1f2b;">${name}</div>
+            ${role ? `<div style="font-size:13px;color:#6b7086;margin-top:2px;">${role}</div>` : ""}
+          </td></tr></table>
+        ${headline ? `<div style="font-size:14px;color:#4a4f63;line-height:1.5;margin-top:14px;font-style:italic;">&ldquo;${headline}&rdquo;</div>` : ""}
+      </td></tr>
+      <tr><td style="padding:8px 22px 18px 22px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #f0eef8;">
+          ${row("Email", email, email ? `mailto:${email}` : "")}
+          ${row("Mobile", clean(d.fromMobile), mobileDigits ? `tel:${esc(mobileDigits)}` : "")}
+          ${row("WhatsApp", clean(d.fromWhatsapp), waDigits ? `https://wa.me/${waDigits}` : "")}
+          ${row("LinkedIn", li ? "View profile" : "", li)}
+          ${row("Website", web ? clean(String(d.fromWebsite).replace(/^https?:\/\//i, "").replace(/\/$/, "")) : "", web)}
+        </table>
+      </td></tr>
+    </table>
+
+    <div style="margin-top:22px;">${btn("View my profile &amp; digital card", cardUrl)}</div>
+    <div style="font-size:12px;color:#8a8fa3;text-align:center;margin-top:8px;">Save ${name.split(" ")[0]}'s details to your phone in one tap</div>
+    ${bookingUrl ? `<div style="margin-top:14px;">${btn("Book a catch-up", bookingUrl, false)}</div>` : ""}
+  </td></tr>
+
+  <!-- Introducing ABAA -->
+  <tr><td style="height:16px;"></td></tr>
+  <tr><td style="background:#1b1640;background-image:linear-gradient(135deg,#1b1640,#2b1f5c);border-radius:20px;padding:30px 28px;">
+    <div style="font-size:12px;font-weight:700;letter-spacing:.14em;color:#b9aefc;text-transform:uppercase;">You're invited</div>
+    <div style="font-size:21px;font-weight:700;color:#ffffff;line-height:1.3;margin-top:8px;">Join ${name.split(" ")[0]} on ABAA Community</div>
+    <div style="font-size:14px;color:#cfc9f2;line-height:1.6;margin-top:8px;">A free network for founders and business owners across Australia &mdash; built by the Asian Business Association Australia.</div>
+  </td></tr>
+  <tr><td style="background:#ffffff;border-radius:0 0 20px 20px;padding:24px 28px 28px 28px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      ${perk("Your own digital business card", "share it by QR, with a booking page built in")}
+      ${perk("Meet the right people", "find co-founders, partners, mentors and clients")}
+      ${perk("Founder events", "discover and register for events near you")}
+      ${perk("Scan cards like this", "save contacts and follow up automatically")}
+    </table>
+    <div style="margin-top:8px;">${btn("Join free &mdash; takes 1 minute", joinUrl)}</div>
+  </td></tr>
+
+  <tr><td style="padding:22px 8px 0 8px;font-size:12px;color:#8a8fa3;line-height:1.6;text-align:center;">
+    You received this one-off email because ${name} scanned your business card in ABAA Community. Reply to this email to reach them directly.
+    ${unsubUrl ? `<br><a href="${unsubUrl}" style="color:#8a8fa3;">Don't email me again</a>` : ""}
+  </td></tr>
+</table></td></tr></table></body></html>`;
+}
+
 function buildEmail(type: string, data: any): { subject: string; html: string } {
   const cta = (label: string, path = "") => ({ label, url: `${APP_URL}${path}` });
   const B = (inner: string) => `<div style="background:#0d1120;border:1px solid #232a42;border-radius:14px;padding:16px;margin:18px 0;">${inner}</div>`;
@@ -166,33 +263,8 @@ function buildEmail(type: string, data: any): { subject: string; html: string } 
           cta(T("View event", "查看活動"), "")) };
     case "card_exchange":
       // Sent to non-members (no language preference) — always English
-      return { subject: `${data.fromName || "An ABAA member"} shared their contact details with you`,
-        html: wrap(`Great to meet you, ${data.theirName || "there"}!`,
-          `<strong>${data.fromName || "An ABAA member"}</strong>${data.fromRole ? ` (${data.fromRole}${data.fromCompany ? `, ${data.fromCompany}` : ""})` : ""} saved your business card and wanted to share their details with you.
-           <div style="background:#0d1120;border:1px solid #232a42;border-radius:14px;padding:16px;margin:18px 0;">
-             ${data.fromPhoto ? `<img src="${data.fromPhoto}" width="56" height="56" style="border-radius:999px;margin-bottom:10px;"/>` : ""}
-             <div style="color:#fff;font-size:16px;font-weight:600;">${data.fromName || ""}</div>
-             ${data.fromRole ? `<div style="color:#8b93ab;font-size:13px;margin-bottom:10px;">${data.fromRole}${data.fromCompany ? ` &middot; ${data.fromCompany}` : ""}</div>` : ""}
-             ${data.fromEmail ? `<div style="color:#b8c0d8;font-size:14px;">&#9993;&#65039; ${data.fromEmail}</div>` : ""}
-             ${data.fromMobile ? `<div style="color:#b8c0d8;font-size:14px;">&#128241; ${data.fromMobile}</div>` : ""}
-             ${data.fromWhatsapp ? `<div style="color:#b8c0d8;font-size:14px;">&#128172; WhatsApp: ${data.fromWhatsapp}</div>` : ""}
-             ${data.fromLinkedin ? `<div style="color:#b8c0d8;font-size:14px;">&#128279; ${data.fromLinkedin}</div>` : ""}
-             ${data.fromWebsite ? `<div style="color:#b8c0d8;font-size:14px;">&#127760; ${data.fromWebsite}</div>` : ""}
-           </div>
-           <a href="${data.cardUrl}" style="color:#a78bfa;font-size:14px;">&#128190; Open their digital card to save these details to your phone</a>
-           ${data.bookingUrl ? `<br><br>Want to continue the conversation? <a href="${data.bookingUrl}" style="color:#a78bfa;">Book a catch-up at a time that suits you.</a>` : ""}
-           <br><br><div style="border-top:1px solid #232a42;padding-top:14px;">
-             <div style="color:#fff;font-size:14px;font-weight:600;margin-bottom:8px;">What is ABAA Community?</div>
-             <div style="color:#8b93ab;font-size:13px;line-height:1.6;">
-               A free network for Australian founders. On ABAA you can:
-               <br>&#8226; Find and match with co-founders and business partners
-               <br>&#8226; List your own project and find people to join it
-               <br>&#8226; Discover and register for founder events near you
-               <br>&#8226; Get your own free digital business card like this one, with QR sharing and a built-in booking page
-             </div>
-           </div>`,
-          { label: "✨ Join ABAA Community — Free", url: data.joinUrl || APP_URL },
-          data.unsubUrl) };
+      return { subject: `${clean(data.fromName) || "An ABAA member"} shared their contact details with you`,
+        html: cardExchangeEmail(data) };
     case "booking_request":
       return { subject: T(`📅 Meeting request from ${data.guestName || "someone"} — ${data.when || ""}`, `📅 ${data.guestName || "有人"} 想與你會面 — ${data.when || ""}`),
         html: wrap(T("You have a new meeting request", "你有新的會議邀請"),
@@ -295,9 +367,18 @@ Deno.serve(async (req) => {
     }
     ZH = recipient?.lang === "zh";
 
+    // Card-exchange invites go to people who aren't members: respect anyone who unsubscribed
+    if (type === "card_exchange" && admin) {
+      const { data: out } = await admin.from("email_optouts").select("email").eq("email", String(to).trim().toLowerCase()).maybeSingle();
+      if (out) return new Response(JSON.stringify({ ok: true, skipped: "unsubscribed" }), { headers: cors });
+    }
+
     const { subject, html } = buildEmail(type, data || {});
 
     const body: any = { from: FROM, to: [to], subject, html };
+    // Replies to a card-exchange invite go straight to the member who scanned the card
+    const replyTo = String(data?.fromEmail || "").trim();
+    if (type === "card_exchange" && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(replyTo)) body.reply_to = replyTo;
     // Attach a calendar invite for confirmed meetings
     if (type === "booking_accepted") {
       const ics = buildICS(data || {});
