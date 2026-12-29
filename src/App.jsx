@@ -1855,6 +1855,12 @@ async function readCardImage(file, onProgress){
 }
 
 const cardIsValid=(f)=>!!(String(f.name||"").trim()&&(String(f.email||"").trim()||String(f.mobile||"").trim()));
+// Keys that identify the same person: email, or the last 9 digits of their mobile
+const contactKeys=(f)=>{
+  const k=[]; const e=String(f.email||"").trim().toLowerCase(); if(e) k.push("e:"+e);
+  const m=String(f.mobile||"").replace(/[^\d]/g,"").slice(-9); if(m.length>=8) k.push("m:"+m);
+  return k;
+};
 const likeEscape=(s)=>String(s).replace(/[%_\\]/g,c=>"\\"+c);
 
 // Is this person already an ABAA member? (by email, then by mobile)
@@ -1977,7 +1983,14 @@ function BatchCardScanner({ user, profile, showToast, onClose, onSaved, onBack }
   const [results,setResults]=useState(null);
   const busy=useRef(false);
   const urls=useRef([]);
+  const [known,setKnown]=useState(()=>new Set()); // people already in your scanned contacts
   useEffect(()=>()=>urls.current.forEach(u=>URL.revokeObjectURL(u)),[]);
+  useEffect(()=>{
+    if(phase!=="collect") return;
+    supabase.from("scanned_contacts").select("email,mobile").eq("owner_id",user.id)
+      .then(({data})=>{ const s=new Set(); (data||[]).forEach(r=>contactKeys(r).forEach(k=>s.add(k))); setKnown(s); })
+      .catch(()=>{});
+  },[user.id,phase]);
 
   function addFiles(fileList){
     const files=[...(fileList||[])].filter(f=>f&&(f.type?.startsWith("image/")||/\.(heic|heif|jpe?g|png)$/i.test(f.name||"")));
@@ -2015,7 +2028,13 @@ function BatchCardScanner({ user, profile, showToast, onClose, onSaved, onBack }
 
   const reading=items.filter(i=>i.status==="queued"||i.status==="reading").length;
   const done=items.filter(i=>i.status==="ready"||i.status==="error");
-  const valid=done.filter(i=>cardIsValid(i.fields));
+  // Spot people already saved, or the same card twice in this batch
+  const dupOf={}; { const seen=new Set();
+    done.forEach(i=>{ if(!cardIsValid(i.fields)) return; const ks=contactKeys(i.fields);
+      if(ks.some(k=>known.has(k))) dupOf[i.key]="saved"; else if(ks.some(k=>seen.has(k))) dupOf[i.key]="batch";
+      ks.forEach(k=>seen.add(k)); }); }
+  const valid=done.filter(i=>cardIsValid(i.fields)&&(!dupOf[i.key]||i.allowDup));
+  const skippedDups=done.filter(i=>cardIsValid(i.fields)&&dupOf[i.key]&&!i.allowDup);
   const needsFix=done.filter(i=>!cardIsValid(i.fields));
   const toInvite=valid.filter(i=>i.invite&&String(i.fields.email||"").trim());
 
@@ -2147,7 +2166,10 @@ function BatchCardScanner({ user, profile, showToast, onClose, onSaved, onBack }
         <>
           <div className="flex items-center justify-between text-xs">
             <span className="text-white/50">{items.length} card{items.length===1?"":"s"}{reading?` · reading ${items.length-reading+1} of ${items.length}…`:""}</span>
-            {needsFix.length>0&&<span className="text-amber-300/90">{needsFix.length} need{needsFix.length===1?"s":""} a fix</span>}
+            <span className="flex gap-2">
+              {skippedDups.length>0&&<span className="text-white/40">{skippedDups.length} duplicate{skippedDups.length===1?"":"s"}</span>}
+              {needsFix.length>0&&<span className="text-amber-300/90">{needsFix.length} need{needsFix.length===1?"s":""} a fix</span>}
+            </span>
           </div>
           <div className="space-y-2">
             {items.map(it=>{
@@ -2167,6 +2189,7 @@ function BatchCardScanner({ user, profile, showToast, onClose, onSaved, onBack }
                           <div className="text-white text-sm font-semibold truncate">{it.fields.name}</div>
                           <div className="text-white/45 text-[11px] truncate">{[it.fields.title,it.fields.company].filter(Boolean).join(" · ")||it.fields.email||it.fields.mobile}</div>
                           <div className="text-white/35 text-[11px] truncate">{it.fields.email||it.fields.mobile}</div>
+                          {dupOf[it.key]&&<div className="text-[10px] mt-0.5" style={{color:it.allowDup?"#c4b5fd":"#fbbf24"}}>{dupOf[it.key]==="saved"?"Already in your contacts":"Same person as another card"}{it.allowDup?" · will save again":" · won't be saved"}</div>}
                         </>
                       ) : (
                         <>
@@ -2176,7 +2199,12 @@ function BatchCardScanner({ user, profile, showToast, onClose, onSaved, onBack }
                       )}
                     </div>
                   </button>
-                  {ready&&ok&&String(it.fields.email||"").trim()?(
+                  {ready&&ok&&dupOf[it.key]?(
+                    <button type="button" onClick={()=>setItems(p=>p.map(i=>i.key===it.key?{...i,allowDup:!i.allowDup}:i))} className="flex-shrink-0 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold"
+                      style={it.allowDup?{background:"rgba(124,111,224,0.2)",color:"#c4b5fd",border:"1px solid rgba(167,139,250,0.35)"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}>
+                      {it.allowDup?"Skip":"Save anyway"}
+                    </button>
+                  ):ready&&ok&&String(it.fields.email||"").trim()?(
                     <button type="button" onClick={()=>setItems(p=>p.map(i=>i.key===it.key?{...i,invite:!i.invite}:i))} className="flex-shrink-0 flex flex-col items-center gap-0.5" aria-label="Send invite email">
                       <span className="relative w-9 h-5 rounded-full transition-all" style={{background:it.invite?"linear-gradient(135deg,#7c6fe0,#a78bfa)":"rgba(255,255,255,0.12)"}}>
                         <span className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all" style={{left:it.invite?"18px":"2px"}}/>
@@ -2198,7 +2226,7 @@ function BatchCardScanner({ user, profile, showToast, onClose, onSaved, onBack }
               : <>Turn on <strong className="text-white/70">Invite</strong> to email new contacts your details and an introduction to ABAA.</>}
           </div>
           <button type="button" onClick={saveAll} disabled={reading>0||!valid.length} className="abaa-gradient w-full py-3.5 rounded-2xl text-white font-bold" style={{opacity:reading>0||!valid.length?0.5:1}}>
-            {reading>0?`Reading cards… (${done.length}/${items.length})`:`Save ${valid.length} contact${valid.length===1?"":"s"}${toInvite.length?` & invite ${toInvite.length}`:""}`}
+            {reading>0?`Reading cards… (${done.length}/${items.length})`:(!valid.length&&skippedDups.length)?"Already saved — nothing new":`Save ${valid.length} contact${valid.length===1?"":"s"}${toInvite.length?` & invite ${toInvite.length}`:""}`}
           </button>
           {needsFix.length>0&&reading===0&&<div className="text-center text-white/35 text-[11px] -mt-2">{needsFix.length} card{needsFix.length===1?"":"s"} without a name and email or phone won't be saved — tap {needsFix.length===1?"it":"them"} to fix</div>}
           {valid.length>0&&reading===0&&(
@@ -2422,7 +2450,23 @@ function ScannedContacts({ user, refreshKey }){
       .then(({data})=>setItems(data||[])).catch(()=>setItems([]));
   },[user,refreshKey]);
 
+  const [q,setQ]=useState("");
+  const [limit,setLimit]=useState(15);
   function saveVcf(c){ downloadVcf([c]); }
+
+  // Spreadsheet of all contacts (opens in Excel, Numbers or Google Sheets)
+  function exportCsv(){
+    const cols=[["Name","name"],["Job title","title"],["Company","company"],["Email","email"],["Mobile","mobile"],["Website","website"],["Where we met","note"],["ABAA member",c=>c.matched?"Yes":""],["Scanned",c=>c.created_at?new Date(c.created_at).toLocaleDateString("en-AU"):""]];
+    const cell=(v)=>{ let t=String(v??""); if(/^[=+\-@]/.test(t)) t="'"+t; return `"${t.replace(/"/g,'""')}"`; };
+    const lines=[cols.map(c=>cell(c[0])).join(",")].concat(items.map(it=>cols.map(([,k])=>cell(typeof k==="function"?k(it):it[k])).join(",")));
+    const blob=new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`ABAA-contacts-${new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }
+
+  const needle=q.trim().toLowerCase();
+  const shown=needle?items.filter(c=>[c.name,c.company,c.title,c.email,c.mobile,c.note].some(v=>String(v||"").toLowerCase().includes(needle))):items;
+  const actBtn={background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`};
 
   if(items.length===0) return null;
   return (
@@ -2437,11 +2481,21 @@ function ScannedContacts({ user, refreshKey }){
       {open&&(
         <div className="space-y-2 mt-3">
           {items.length>1&&(
-            <button type="button" onClick={()=>downloadVcf(items)} className="w-full py-2 rounded-xl text-xs font-semibold text-white" style={{background:"rgba(124,111,224,0.18)",border:"1px solid rgba(167,139,250,0.35)"}}>
-              <Ic n="download"/> Save all {items.length} to phone
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={()=>downloadVcf(items)} className="py-2 rounded-xl text-xs font-semibold text-white" style={{background:"rgba(124,111,224,0.18)",border:"1px solid rgba(167,139,250,0.35)"}}>
+                <Ic n="download"/> All to phone
+              </button>
+              <button type="button" onClick={exportCsv} className="py-2 rounded-xl text-xs font-semibold text-white/80" style={actBtn}>
+                <Ic n="download"/> Excel / CSV
+              </button>
+            </div>
           )}
-          {items.map(c=>(
+          {items.length>5&&(
+            <input value={q} onChange={e=>{setQ(e.target.value);setLimit(15);}} placeholder="Search name, company, where you met…"
+              className="w-full rounded-xl px-3 py-2 text-white placeholder-white/25 focus:outline-none" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
+          )}
+          {needle&&shown.length===0&&<div className="text-center text-white/35 text-xs py-3">No contacts match "{q.trim()}"</div>}
+          {shown.slice(0,limit).map(c=>(
             <div key={c.id} className="p-3 rounded-2xl" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
               <div className="flex items-center gap-3">
                 {c.card_image_path&&thumbs[c.card_image_path]&&(
@@ -2456,20 +2510,25 @@ function ScannedContacts({ user, refreshKey }){
                   </div>
                   <div className="text-white/45 text-xs truncate">{[c.title,c.company].filter(Boolean).join(" · ")}</div>
                   <div className="text-white/35 text-[11px] truncate">{[c.email,c.mobile].filter(Boolean).join("  ·  ")}</div>
-                  {c.note&&<div className="text-white/30 text-[11px] italic mt-0.5">"{c.note}"</div>}
+                  {(c.note||c.created_at)&&<div className="text-white/30 text-[11px] mt-0.5 truncate">{[c.note&&`"${c.note}"`,c.created_at&&new Date(c.created_at).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"})].filter(Boolean).join(" · ")}</div>}
                 </div>
               </div>
-              <div className="flex gap-2 mt-2">
-                <button onClick={()=>saveVcf(c)} className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold text-white/70"
-                  style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}><Ic e="💾"/> Save to phone</button>
+              <div className="flex gap-1.5 mt-2">
+                {c.mobile&&<a href={`tel:${String(c.mobile).replace(/[^\d+]/g,"")}`} className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold text-white/70 text-center" style={actBtn}>Call</a>}
+                {c.mobile&&<a href={`https://wa.me/${(()=>{ let d=String(c.mobile).replace(/[^\d]/g,""); if(d.startsWith("0")) d="61"+d.slice(1); return d; })()}`} target="_blank" rel="noopener noreferrer" className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold text-white/70 text-center" style={actBtn}>WhatsApp</a>}
+                {c.email&&<a href={`mailto:${c.email}`} className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold text-white/70 text-center" style={actBtn}>Email</a>}
+                <button onClick={()=>saveVcf(c)} className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold text-white/70" style={actBtn}>Save</button>
                 {c.matched&&(
                   <a href={`${window.location.origin}?connect=${c.matched.id}`}
                     className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold text-center text-white"
-                    style={{background:"rgba(124,111,224,0.2)",border:"1px solid rgba(167,139,250,0.35)"}}><Ic e="🤝"/> Connect</a>
+                    style={{background:"rgba(124,111,224,0.2)",border:"1px solid rgba(167,139,250,0.35)"}}>Connect</a>
                 )}
               </div>
             </div>
           ))}
+          {shown.length>limit&&(
+            <button type="button" onClick={()=>setLimit(l=>l+30)} className="w-full py-2 text-[#c4b5fd] text-xs font-semibold">Show more ({shown.length-limit})</button>
+          )}
         </div>
       )}
       {viewing&&(
