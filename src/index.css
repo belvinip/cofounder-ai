@@ -34,11 +34,9 @@ body { margin: 0; background: #07090f; }
 }
 
 /* Animated gradient on primary actions */
-.abaa-gradient {
-  background: linear-gradient(110deg,#7c6fe0,#a78bfa,#7cb9e8,#a78bfa,#7c6fe0);
-  background-size: 200% 100%;
-  animation: abaa-shimmer 6s linear infinite, abaa-glow 4s ease-in-out infinite;
-}
+/* Primary action: one calm solid colour */
+.abaa-gradient { background: #7c6fe0; }
+.abaa-gradient:active { background: #6c5fd2; }
 .abaa-fade-up { animation: abaa-fade-up 0.35s ease-out both; }
 .abaa-pulse   { animation: abaa-pulse-ring 2s ease-out infinite; }
 .abaa-float   { animation: abaa-float 3s ease-in-out infinite; }

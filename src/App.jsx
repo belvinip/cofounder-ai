@@ -412,7 +412,7 @@ function OutlineBtn({ children, onClick, className="", small=false }) {
   return (
     <motion.button onClick={onClick} whileHover={{scale:1.02}} whileTap={{scale:0.97}}
       className={`flex items-center justify-center gap-2 font-semibold rounded-2xl transition-all ${small?"px-4 py-2 text-xs":"px-5 py-2.5 text-sm"} ${className}`}
-      style={{border:"1px solid rgba(124,111,224,0.5)",color:"#a78bfa",background:"rgba(124,111,224,0.08)"}}>
+      style={{border:"1px solid rgba(255,255,255,0.12)",color:"rgba(255,255,255,0.88)",background:"rgba(255,255,255,0.04)"}}>
       {children}
     </motion.button>
   );
@@ -420,7 +420,7 @@ function OutlineBtn({ children, onClick, className="", small=false }) {
 
 function Card({ children, className="", onClick, style }) {
   return (
-    <div onClick={onClick} className={`abaa-lift rounded-3xl ${className}`}
+    <div onClick={onClick} className={`rounded-2xl ${className}`}
       style={{background:CARD_BG,border:`1px solid ${BORDER}`,...(style||{})}}>
       {children}
     </div>
@@ -551,7 +551,7 @@ function Pill({ active, onClick, children, dot }){
     <button type="button" onClick={onClick}
       className="flex-shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all"
       style={active
-        ?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff",boxShadow:"0 4px 14px rgba(124,111,224,0.3)"}
+        ?{background:"#7c6fe0",color:"#fff",boxShadow:"0 4px 14px rgba(124,111,224,0.3)"}
         :{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}>
       {dot&&<span className="w-1.5 h-1.5 rounded-full" style={{background:active?"#fff":dot}}/>}
       {children}
@@ -637,10 +637,9 @@ function ConnectButton({ state, onClick, busy }){
 
 function SectionLabel({ icon, text, count }) {
   return (
-    <div className="flex items-center gap-2 mb-4">
-      {icon}
-      <span className="text-white font-bold text-base">{text}</span>
-      {count!=null && <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold" style={{background:"rgba(124,111,224,0.2)",color:"#a78bfa"}}>{count}</span>}
+    <div className="flex items-center gap-2 mb-1">
+      <span className="text-white/55 text-xs font-semibold uppercase tracking-wider">{text}</span>
+      {count!=null && <span className="text-white/35 text-xs">{count}</span>}
     </div>
   );
 }
@@ -690,8 +689,8 @@ function LoginModal({ onClose }) {
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl" style={{background:"linear-gradient(135deg,#7cb9e8,#7c6fe0)",boxShadow:"0 8px 24px rgba(124,111,224,0.4)"}}>✦</div>
           </div>
 
-          <h2 className="text-3xl font-bold text-center mb-2" style={{background:"linear-gradient(135deg,#7cb9e8,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>
-            Welcome to CoFounder AI
+          <h2 className="text-3xl font-bold text-center mb-2" style={{color:"#fff",letterSpacing:"-0.02em"}}>
+            Welcome to ABAA Community
           </h2>
           <p className="text-white/45 text-center text-sm mb-8">
             Sign in with Google to register, match with founders, chat and join events
@@ -708,7 +707,7 @@ function LoginModal({ onClose }) {
 
           <button onClick={handleGoogle} disabled={loading}
             className="w-full flex items-center justify-center gap-3 py-4 rounded-2xl text-sm font-bold text-white transition-all disabled:opacity-60"
-            style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",boxShadow:"0 8px 24px rgba(124,111,224,0.4)"}}>
+            style={{background:"#7c6fe0",boxShadow:"0 8px 24px rgba(124,111,224,0.4)"}}>
             {loading
               ? <svg className="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>
               : <GoogleIcon/>}
@@ -874,13 +873,13 @@ function ChatModal({ matchId, other, me, myProfile, onClose }) {
                           {card.wechat&&<div><Ic e="🟢"/> WeChat: {card.wechat}</div>}
                           {card.linkedin&&<div className="truncate"><Ic e="🔗"/> LinkedIn</div>}
                         </div>
-                        <button onClick={()=>saveContact(card)} className="w-full mt-2 py-1.5 rounded-xl text-xs font-semibold text-white" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}><Ic e="💾"/> Save Contact</button>
+                        <button onClick={()=>saveContact(card)} className="w-full mt-2 py-1.5 rounded-xl text-xs font-semibold text-white" style={{background:"#7c6fe0"}}><Ic e="💾"/> Save Contact</button>
                       </div>
                     ):m.image_url?(
                       <img loading="lazy" decoding="async" src={m.image_url} alt="" className="rounded-2xl max-w-full" style={{maxHeight:"240px",border:`1px solid ${BORDER}`}}/>
                     ):(
                       <div onClick={()=>setMenuFor(menuFor===m.id?null:m.id)} className={`px-4 py-2.5 rounded-2xl text-sm cursor-pointer ${m.content==="👍"?"text-2xl":""} ${isMe?"rounded-tr-sm":"rounded-tl-sm"}`}
-                        style={isMe?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.07)",border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.85)"}}>
+                        style={isMe?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.07)",border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.85)"}}>
                         {m.content}
                       </div>
                     )}
@@ -918,7 +917,7 @@ function ChatModal({ matchId, other, me, myProfile, onClose }) {
             className="flex-1 min-w-0 rounded-2xl px-4 py-2.5 text-white placeholder-white/30 focus:outline-none"
             style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
           {text.trim()
-            ? <motion.button onClick={send} disabled={sending} whileTap={{scale:0.93}} className="w-10 h-10 rounded-xl flex items-center justify-center text-white flex-shrink-0" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>↑</motion.button>
+            ? <motion.button onClick={send} disabled={sending} whileTap={{scale:0.93}} className="w-10 h-10 rounded-xl flex items-center justify-center text-white flex-shrink-0" style={{background:"#7c6fe0"}}>↑</motion.button>
             : <motion.button onClick={sendThumb} whileTap={{scale:0.8}} className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0" style={{background:"rgba(255,255,255,0.06)"}}><Ic e="👍"/></motion.button>}
         </div>
       </motion.div>
@@ -1006,14 +1005,14 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
         style={{height:"80vh",maxHeight:"680px",background:"#0f1320",border:`1px solid ${BORDER}`,boxShadow:"0 -20px 60px rgba(0,0,0,0.6)"}}>
 
         {/* Fixed header/banner */}
-        <div className="flex-shrink-0 relative p-5 pb-4 rounded-t-3xl" style={{background:"linear-gradient(135deg,rgba(124,111,224,0.3),rgba(167,139,250,0.12))"}}>
+        <div className="flex-shrink-0 relative p-5 pb-4 rounded-t-3xl" style={{background:"rgba(124,111,224,0.10)"}}>
           {/* Drag handle */}
           <div className="w-10 h-1 rounded-full mx-auto mb-4" style={{background:"rgba(255,255,255,0.2)"}}/>
           <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-white/50 hover:text-white transition-all" style={{background:"rgba(0,0,0,0.3)"}}>✕</button>
           <div className="flex items-center gap-4">
             <div className="relative flex-shrink-0">
               <Av name={editing?editForm.name:p.name} url={localAvatar} color={color} size="xl" ring/>
-              {isAdmin&&<button onClick={()=>avRef.current?.click()} className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full text-white text-xs flex items-center justify-center transition-all" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",border:"2px solid #0f1320"}}>{uploadingAv?"⏳":"📷"}</button>}
+              {isAdmin&&<button onClick={()=>avRef.current?.click()} className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full text-white text-xs flex items-center justify-center transition-all" style={{background:"#7c6fe0",border:"2px solid #0f1320"}}>{uploadingAv?"⏳":"📷"}</button>}
               {isAdmin&&<input ref={avRef} type="file" accept="image/*" onChange={adminUploadAvatar} className="hidden"/>}
             </div>
             <div className="flex-1 min-w-0">
@@ -1049,7 +1048,7 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
 
           {/* Mentor office hours */}
           {!editing&&p.is_mentor&&(
-            <div className="p-3 rounded-2xl" style={{background:"linear-gradient(135deg,rgba(124,185,232,0.12),rgba(124,111,224,0.06))",border:"1px solid rgba(124,185,232,0.25)"}}>
+            <div className="p-3 rounded-2xl" style={{background:"rgba(124,111,224,0.08)",border:"1px solid rgba(124,185,232,0.25)"}}>
               <div className="text-[#7cb9e8] text-xs font-semibold mb-1"><Ic e="🧭"/> Mentor · offers free office hours</div>
               {p.mentor_topics&&<div className="text-white/65 text-xs leading-relaxed">{p.mentor_topics}</div>}
             </div>
@@ -1147,7 +1146,7 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
 
           {/* Book a meeting (if host enabled bookings) */}
           {p.booking_enabled&&!isDemo&&p.id!==user?.id&&(
-            <button onClick={()=>setShowBooking(true)} className="w-full py-3 rounded-2xl text-white font-bold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}><Ic e="📅"/> Book a meeting</button>
+            <button onClick={()=>setShowBooking(true)} className="w-full py-3 rounded-2xl text-white font-bold" style={{background:"#7c6fe0"}}><Ic e="📅"/> Book a meeting</button>
           )}
           {showBooking&&<BookingModal host={p} onClose={()=>setShowBooking(false)}/>}
 
@@ -1209,7 +1208,7 @@ function EmptyState({ emoji="✨", title, body, actionLabel, onAction }){
   return (
     <div className="text-center py-10 px-6">
       {EMOJI_ICON[emoji]
-        ? <div className="w-14 h-14 mx-auto mb-4 rounded-2xl flex items-center justify-center text-[#c4b5fd] abaa-float" style={{background:"linear-gradient(135deg,rgba(124,111,224,0.2),rgba(124,185,232,0.08))",border:"1px solid rgba(167,139,250,0.25)"}}><Ic e={emoji} size={26}/></div>
+        ? <div className="w-14 h-14 mx-auto mb-4 rounded-2xl flex items-center justify-center text-[#c4b5fd] abaa-float" style={{background:"rgba(124,111,224,0.10)",border:"1px solid rgba(167,139,250,0.25)"}}><Ic e={emoji} size={26}/></div>
         : <div className="text-4xl mb-3 abaa-float">{emoji}</div>}
       <div className="text-white font-semibold text-sm mb-1">{title}</div>
       {body&&<div className="text-white/40 text-xs mb-4 max-w-xs mx-auto leading-relaxed">{body}</div>}
@@ -1250,6 +1249,36 @@ function VerifiedBadge({ verified, size="sm" }){
 }
 
 // ═══ #1 ONBOARDING CHECKLIST ═══
+function ChecklistCompact({ steps, done, pct, next, onGo, onDismiss }){
+  const [open,setOpen]=useState(false);
+  return (
+    <div className="rounded-2xl" style={{background:"rgba(124,111,224,0.10)",border:"1px solid rgba(167,139,250,0.25)"}}>
+      <div className="flex items-center gap-3 p-3 pl-4">
+        <button type="button" onClick={()=>setOpen(o=>!o)} className="flex-1 min-w-0 text-left">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-white text-sm font-semibold">Get set up</span>
+            <span className="text-white/45 text-xs">{done} of {steps.length}</span>
+          </div>
+          <div className="h-1 rounded-full mt-2" style={{background:"rgba(255,255,255,0.08)"}}><div className="h-full rounded-full" style={{background:"#a78bfa",width:`${pct}%`}}/></div>
+        </button>
+        {next&&<button type="button" onClick={()=>onGo(next.tab)} className="flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold text-white" style={{background:"#7c6fe0"}}>Next ›</button>}
+        <button type="button" onClick={onDismiss} className="flex-shrink-0 text-white/30 text-xs px-1" aria-label="Hide">✕</button>
+      </div>
+      {open&&(
+        <div className="px-4 pb-3 space-y-1.5">
+          {steps.map(st=>(
+            <button key={st.id} type="button" onClick={()=>!st.done&&onGo(st.tab)} className="flex items-center gap-2 text-xs w-full text-left">
+              <span style={{color:st.done?"#34d399":"rgba(255,255,255,0.3)"}}>{st.done?"✓":"○"}</span>
+              <span style={{color:st.done?"rgba(255,255,255,0.35)":"rgba(255,255,255,0.8)",textDecoration:st.done?"line-through":"none"}}>{st.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {!open&&next&&<div className="px-4 pb-3 -mt-1 text-white/45 text-xs">Next: {next.label}</div>}
+    </div>
+  );
+}
+
 function OnboardingChecklist({ profile, connectionCount, eventCount, onGo, onDismiss }){
   const steps=[
     {id:"photo", label:"Add a profile photo", done:!!profile?.avatar_url, tab:"profile"},
@@ -1263,34 +1292,7 @@ function OnboardingChecklist({ profile, connectionCount, eventCount, onGo, onDis
   if(done===steps.length) return null;
   const next=steps.find(s=>!s.done);
   const pct=Math.round((done/steps.length)*100);
-  return (
-    <Card className="p-4" style={{border:"1px solid rgba(167,139,250,0.3)",background:"linear-gradient(135deg,rgba(124,111,224,0.12),rgba(167,139,250,0.04))"}}>
-      <div className="flex items-start justify-between mb-2">
-        <div>
-          <div className="text-white font-bold text-sm"><Ic e="🚀"/> Get set up</div>
-          <div className="text-white/45 text-xs">{done} of {steps.length} steps done</div>
-        </div>
-        <button onClick={onDismiss} className="text-white/25 text-xs px-1">✕</button>
-      </div>
-      <div className="h-1.5 rounded-full mb-3" style={{background:"rgba(255,255,255,0.08)"}}>
-        <motion.div className="h-full rounded-full" animate={{width:`${pct}%`}}
-          style={{background:"linear-gradient(90deg,#7c6fe0,#a78bfa)",width:`${pct}%`}}/>
-      </div>
-      <div className="space-y-1.5 mb-3">
-        {steps.map(s=>(
-          <div key={s.id} className="flex items-center gap-2 text-xs">
-            <span style={{color:s.done?"#34d399":"rgba(255,255,255,0.25)"}}>{s.done?"✓":"○"}</span>
-            <span style={{color:s.done?"rgba(255,255,255,0.35)":"rgba(255,255,255,0.75)",textDecoration:s.done?"line-through":"none"}}>{s.label}</span>
-          </div>
-        ))}
-      </div>
-      {next&&(
-        <button onClick={()=>onGo(next.tab)} className="abaa-gradient w-full py-2.5 rounded-2xl text-white text-xs font-bold">
-          Next: {next.label} →
-        </button>
-      )}
-    </Card>
-  );
+  return <ChecklistCompact steps={steps} done={done} pct={pct} next={next} onGo={onGo} onDismiss={onDismiss}/>;
 }
 
 // ═══ #11 NOTIFICATION CENTER ═══
@@ -1683,7 +1685,7 @@ function PostEventFollowUp({ events, attSet, eventAttendees, user, profile, isAp
     try{ localStorage.setItem("abaa_followup_dismissed",JSON.stringify(next)); }catch(e){}
   }
   return (
-    <Card className="p-4" style={{border:"1px solid rgba(167,139,250,0.3)",background:"linear-gradient(135deg,rgba(124,111,224,0.14),rgba(124,185,232,0.04))"}}>
+    <Card className="p-4" style={{border:"1px solid rgba(167,139,250,0.3)",background:"rgba(124,111,224,0.10)"}}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[#c4b5fd] text-[10px] font-semibold uppercase tracking-wider mb-1">Who you met</div>
@@ -2073,7 +2075,7 @@ function BatchCardScanner({ user, profile, showToast, onClose, onSaved, onBack }
           <input value={draft[key]||""} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))} placeholder={ph} type={type||"text"}
             className="flex-1 min-w-0 rounded-2xl px-4 py-3 text-white placeholder-white/25 focus:outline-none" style={inputStyle}/>
           {lines.length>0&&<button type="button" onClick={()=>setPickFor(p=>p===key?null:key)} className="flex-shrink-0 px-3 rounded-2xl text-xs font-semibold"
-            style={pickFor===key?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,color:"#c4b5fd"}}>Pick</button>}
+            style={pickFor===key?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,color:"#c4b5fd"}}>Pick</button>}
         </div>
         {pickFor===key&&(
           <div className="mt-2 rounded-2xl p-2 space-y-1 overflow-y-auto" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`,maxHeight:"11rem"}}>
@@ -2206,7 +2208,7 @@ function BatchCardScanner({ user, profile, showToast, onClose, onSaved, onBack }
                     </button>
                   ):ready&&ok&&String(it.fields.email||"").trim()?(
                     <button type="button" onClick={()=>setItems(p=>p.map(i=>i.key===it.key?{...i,invite:!i.invite}:i))} className="flex-shrink-0 flex flex-col items-center gap-0.5" aria-label="Send invite email">
-                      <span className="relative w-9 h-5 rounded-full transition-all" style={{background:it.invite?"linear-gradient(135deg,#7c6fe0,#a78bfa)":"rgba(255,255,255,0.12)"}}>
+                      <span className="relative w-9 h-5 rounded-full transition-all" style={{background:it.invite?"#7c6fe0":"rgba(255,255,255,0.12)"}}>
                         <span className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all" style={{left:it.invite?"18px":"2px"}}/>
                       </span>
                       <span className="text-[9px] text-white/40">Invite</span>
@@ -2297,7 +2299,7 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
         {ocrLines.length>0&&(
           <button type="button" onClick={()=>setPickFor(p=>p===key?null:key)}
             className="flex-shrink-0 px-3 rounded-2xl text-xs font-semibold"
-            style={pickFor===key?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,color:"#c4b5fd"}}>
+            style={pickFor===key?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,color:"#c4b5fd"}}>
             Pick
           </button>
         )}
@@ -2430,9 +2432,9 @@ function CardScanner({ user, profile, showToast, onClose, onSaved }){
 }
 
 // ═══ MY SCANNED CONTACTS ═══
-function ScannedContacts({ user, refreshKey }){
+function ScannedContacts({ user, refreshKey, defaultOpen=false }){
   const [items,setItems]=useState([]);
-  const [open,setOpen]=useState(false);
+  const [open,setOpen]=useState(defaultOpen);
   const [thumbs,setThumbs]=useState({}); // card_image_path -> temporary link
   const [viewing,setViewing]=useState(null);
   useEffect(()=>{
@@ -2847,23 +2849,16 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
 
   return (
     <motion.div initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-14}} transition={{duration:0.28}} className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold leading-tight" style={{background:"linear-gradient(135deg,#7cb9e8,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>
-          Find Your Co-Founder
-        </h1>
-        <p className="text-white/45 text-sm mt-1">Browse profiles and send partnership requests</p>
-      </div>
+      <h1 className="text-2xl font-bold leading-tight" style={{color:"#fff",letterSpacing:"-0.02em"}}>Network</h1>
 
       {/* Core Members — full name + clickable */}
       <div>
-        <h3 className="text-white font-semibold text-sm mb-3">Core Members</h3>
+        <div className="text-white/55 text-xs font-semibold uppercase tracking-wider mb-2">Core members</div>
         <div className="flex gap-4 overflow-x-auto pb-1">
           {coreMembers.map(p=>(
-            <button key={p.id} onClick={()=>openProfile(p)} className="flex flex-col items-center gap-2 flex-shrink-0 group">
-              <div className="transition-transform group-hover:scale-105">
-                <Av name={p.name} url={p.avatar_url} color={pal(p.id)} size="xl" ring/>
-              </div>
-              <span className="text-white/70 text-xs font-medium text-center w-20 leading-tight">{p.name}</span>
+            <button key={p.id} onClick={()=>openProfile(p)} className="flex flex-col items-center gap-1.5 flex-shrink-0 group">
+              <Av name={p.name} url={p.avatar_url} color={pal(p.id)} size="lg"/>
+              <span className="text-white/70 text-[11px] font-medium text-center w-16 leading-tight truncate">{String(p.name||"").split(" ")[0]}</span>
             </button>
           ))}
         </div>
@@ -2881,7 +2876,7 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
       {acceptedConnections.length>0&&(
         <button onClick={()=>setShowAllMessages(true)}
           className="abaa-lift w-full flex items-center gap-3 p-4 rounded-3xl text-left transition-all"
-          style={{background:"linear-gradient(135deg,rgba(124,111,224,0.14),rgba(167,139,250,0.06))",border:"1px solid rgba(167,139,250,0.25)"}}>
+          style={{background:"rgba(124,111,224,0.10)",border:"1px solid rgba(167,139,250,0.25)"}}>
           {/* Stacked avatar preview */}
           <div className="flex flex-shrink-0" style={{marginLeft:"6px"}}>
             {acceptedConnections.slice(0,4).map(({other})=>(
@@ -2906,7 +2901,7 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
           </div>
           <button onClick={()=>setShowFilters(!showFilters)}
             className="w-12 h-12 rounded-2xl flex items-center justify-center text-lg flex-shrink-0 transition-all"
-            style={showFilters||filterIndustry||filterRole?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}:{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}>
+            style={showFilters||filterIndustry||filterRole?{background:"#7c6fe0"}:{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}>
             <Ic e="⚙"/>
           </button>
         </div>
@@ -2927,36 +2922,36 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
                 <div>
                   <div className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-2">Filter by Industry</div>
                   <div className="flex flex-wrap gap-1.5">
-                    <button onClick={()=>setFilterIndustry("")} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={!filterIndustry?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>All</button>
+                    <button onClick={()=>setFilterIndustry("")} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={!filterIndustry?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>All</button>
                     {INDUSTRIES.map(ind=>(
-                      <button key={ind} onClick={()=>setFilterIndustry(filterIndustry===ind?"":ind)} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={filterIndustry===ind?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>{ind}</button>
+                      <button key={ind} onClick={()=>setFilterIndustry(filterIndustry===ind?"":ind)} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={filterIndustry===ind?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>{ind}</button>
                     ))}
                   </div>
                 </div>
                 <div>
                   <div className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-2">Filter by Role</div>
                   <div className="flex flex-wrap gap-1.5">
-                    <button onClick={()=>setFilterRole("")} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={!filterRole?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>All</button>
+                    <button onClick={()=>setFilterRole("")} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={!filterRole?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>All</button>
                     {ROLE_FILTERS.map(r=>(
-                      <button key={r} onClick={()=>setFilterRole(filterRole===r?"":r)} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={filterRole===r?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>{r}</button>
+                      <button key={r} onClick={()=>setFilterRole(filterRole===r?"":r)} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={filterRole===r?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>{r}</button>
                     ))}
                   </div>
                 </div>
                 <div>
                   <div className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-2">Availability</div>
                   <div className="flex flex-wrap gap-1.5">
-                    <button onClick={()=>setFilterAvail("")} className="px-3 py-1 rounded-full text-xs font-medium" style={!filterAvail?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>All</button>
+                    <button onClick={()=>setFilterAvail("")} className="px-3 py-1 rounded-full text-xs font-medium" style={!filterAvail?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>All</button>
                     {["Full-time","Part-time","Weekends","Advisory","Just exploring"].map(a=>(
-                      <button key={a} onClick={()=>setFilterAvail(filterAvail===a?"":a)} className="px-3 py-1 rounded-full text-xs font-medium" style={filterAvail===a?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>{a}</button>
+                      <button key={a} onClick={()=>setFilterAvail(filterAvail===a?"":a)} className="px-3 py-1 rounded-full text-xs font-medium" style={filterAvail===a?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>{a}</button>
                     ))}
                   </div>
                 </div>
                 <div>
                   <div className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-2">Experience</div>
                   <div className="flex flex-wrap gap-1.5">
-                    <button onClick={()=>setFilterExp("")} className="px-3 py-1 rounded-full text-xs font-medium" style={!filterExp?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>Any</button>
+                    <button onClick={()=>setFilterExp("")} className="px-3 py-1 rounded-full text-xs font-medium" style={!filterExp?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>Any</button>
                     {[["0-2","0–2 yrs"],["3-5","3–5 yrs"],["6-10","6–10 yrs"],["10+","10+ yrs"]].map(([v,l])=>(
-                      <button key={v} onClick={()=>setFilterExp(filterExp===v?"":v)} className="px-3 py-1 rounded-full text-xs font-medium" style={filterExp===v?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>{l}</button>
+                      <button key={v} onClick={()=>setFilterExp(filterExp===v?"":v)} className="px-3 py-1 rounded-full text-xs font-medium" style={filterExp===v?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>{l}</button>
                     ))}
                   </div>
                 </div>
@@ -3017,68 +3012,36 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
         </div>
       )}
 
-      {/* Profile Cards — clickable */}
-      <div className="space-y-4">
+      {/* People — compact rows; tap for the full profile */}
+      <div>
+        {filtered.length>0&&<div className="text-white/55 text-xs font-semibold uppercase tracking-wider mb-1">Members <span className="text-white/35 font-normal normal-case tracking-normal">{filtered.length}</span></div>}
         {filtered.map((p,i)=>{
           const color=pal(p.id);
           const matchState=matchMap[p.id];
           const isAccepted=matchState?.status==="accepted";
           const isPending=matchState?.status==="pending";
           const iSent=matchState?.from_user_id===user?.id;
+          const reasons=String(p.id||"").startsWith("d")?[]:matchReasons(p);
+          const sub2=reasons[0]?`✨ ${reasons[0]}`:(p.skills||[]).slice(0,3).join(" · ");
+          const pill="flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold";
           return (
-            <motion.div key={p.id} initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{delay:i*0.04}}>
-              <Card className="p-5 cursor-pointer hover:border-white/20 transition-all" onClick={()=>openProfile(p)}>
-                <div className="flex items-start gap-3 mb-3">
-                  <Av name={p.name} url={p.avatar_url} color={color} size="md" ring/>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-white font-bold text-base flex items-center gap-1.5">{p.name}<VerifiedBadge verified={p.verified} size="lg"/></div>
-                    <div className="text-white/50 text-sm">{p.role}</div>
-                    {p.location&&<div className="text-white/35 text-xs mt-0.5"><Ic e="📍"/> {p.location}</div>}
-                  </div>
-                  {p.project_industry&&<SkillChip label={p.project_industry}/>}
+            <div key={p.id} className="flex items-center gap-3 py-3" style={{borderBottom:`1px solid ${BORDER}`}}>
+              <button type="button" onClick={()=>openProfile(p)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
+                <Av name={p.name} url={p.avatar_url} color={color} size="md"/>
+                <div className="flex-1 min-w-0">
+                  <div className="text-white text-[15px] font-semibold flex items-center gap-1.5 min-w-0"><span className="truncate">{p.name}</span><VerifiedBadge verified={p.verified}/></div>
+                  <div className="text-white/50 text-xs truncate mt-0.5">{[p.role,p.location&&String(p.location).split(",")[0]].filter(Boolean).join(" · ")}</div>
+                  {sub2&&<div className="text-white/35 text-xs truncate mt-0.5">{sub2}</div>}
                 </div>
-
-                {openToList(p).length>0&&<div className="mb-3"><OpenToBadges p={p} max={3}/></div>}
-
-                {/* #17 Why this person is suggested */}
-                {(()=>{
-                  const reasons=matchReasons(p);
-                  if(reasons.length===0||String(p.id||"").startsWith("d")) return null;
-                  return (
-                    <div className="flex flex-wrap gap-1.5 mb-3">
-                      {reasons.map(r=>(
-                        <span key={r} className="text-[10px] px-2 py-0.5 rounded-full"
-                          style={{background:"rgba(167,139,250,0.14)",color:"#c4b5fd",border:"1px solid rgba(167,139,250,0.28)"}}>
-                          <Ic e="✨"/> {r}
-                        </span>
-                      ))}
-                    </div>
-                  );
-                })()}
-
-                {p.bio&&<p className="text-white/45 text-sm leading-relaxed mb-3 line-clamp-2">{p.bio}</p>}
-                {p.skills?.length>0&&<div className="flex flex-wrap gap-1.5 mb-4">{p.skills.slice(0,4).map(s=><SkillChip key={s} label={s}/>)}</div>}
-
-                {/* WhatsApp badge */}
-                {p.whatsapp&&<div className="mb-3"><span className="text-xs px-2.5 py-1 rounded-full" style={{background:"rgba(37,211,102,0.12)",color:"#4ade80",border:"1px solid rgba(37,211,102,0.25)"}}><Ic e="💬"/> WhatsApp available</span></div>}
-
-                <div onClick={e=>e.stopPropagation()}>
-                  <PrimaryBtn onClick={()=>!matchState&&handleRequest(p)} className="w-full" disabled={!!matchState}>
-                    {isAccepted?<><span>✓</span> Connected</>
-                    :isPending&&iSent?<><span>⏳</span> Request Sent</>
-                    :isPending&&!iSent?<><span>↙</span> Awaiting Response</>
-                    :<><span><Ic e="🤝"/></span> Partnership Request</>}
-                  </PrimaryBtn>
-                  {isAccepted&&(
-                    <button onClick={()=>setChat({matchId:matchState.id,other:p})}
-                      className="w-full mt-2 py-2.5 rounded-2xl text-sm font-semibold transition-all"
-                      style={{border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.6)"}}>
-                      <Ic e="💬"/> Open Chat
-                    </button>
-                  )}
-                </div>
-              </Card>
-            </motion.div>
+              </button>
+              {isAccepted
+                ? <button type="button" onClick={()=>setChat({matchId:matchState.id,other:p})} className={pill} style={{background:"rgba(255,255,255,0.06)",color:"rgba(255,255,255,0.85)",border:"1px solid rgba(255,255,255,0.12)"}}>Message</button>
+                : isPending&&iSent
+                ? <span className={pill} style={{color:"rgba(255,255,255,0.45)"}}>Requested</span>
+                : isPending
+                ? <button type="button" onClick={()=>openProfile(p)} className={pill} style={{background:"rgba(245,158,11,0.14)",color:"#fbbf24"}}>Respond</button>
+                : <button type="button" onClick={()=>handleRequest(p)} className={`${pill} text-white`} style={{background:"#7c6fe0"}}>Connect</button>}
+            </div>
           );
         })}
       </div>
@@ -3209,7 +3172,7 @@ function TicketModal({ event, userId, onClose }){
           <div className="text-white font-bold text-lg tracking-widest">{shortTicketCode(event.id,userId)}</div>
         </div>
         <p className="text-white/35 text-xs mt-3">Show the QR at the door, or give this code to the host</p>
-        <button onClick={onClose} className="mt-5 w-full py-3 rounded-2xl text-white font-semibold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>Done</button>
+        <button onClick={onClose} className="mt-5 w-full py-3 rounded-2xl text-white font-semibold" style={{background:"#7c6fe0"}}>Done</button>
       </motion.div>
     </motion.div>
   );
@@ -3274,7 +3237,7 @@ function CheckInScanner({ event, onCheckIn, onCheckInByShortCode, onClose, showT
                 if(v.startsWith(`ABAA-TICKET:${event.id}:`)){ onCheckIn(v.split(":")[2]); setManual(""); }
                 else if(onCheckInByShortCode(v)){ setManual(""); }
                 else showToast("That code doesn't match a guest for this event","error");
-              }} className="px-4 rounded-2xl text-white font-bold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>✓</button>
+              }} className="px-4 rounded-2xl text-white font-bold" style={{background:"#7c6fe0"}}>✓</button>
             </div>
           </div>
         </>
@@ -3289,7 +3252,7 @@ function CheckInScanner({ event, onCheckIn, onCheckInByShortCode, onClose, showT
             if(v.startsWith(`ABAA-TICKET:${event.id}:`)){ onCheckIn(v.split(":")[2]); setManual(""); }
             else if(onCheckInByShortCode(v)) { setManual(""); }
             else showToast("That code doesn't match a guest for this event","error");
-          }} className="px-6 py-3 rounded-2xl text-white font-semibold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>Check In</button>
+          }} className="px-6 py-3 rounded-2xl text-white font-semibold" style={{background:"#7c6fe0"}}>Check In</button>
         </div>
       )}
     </motion.div>
@@ -3347,7 +3310,7 @@ function EventAnnouncements({ event, isHost, showToast, load }){
                 style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
               <button onClick={send} disabled={sending||!text.trim()}
                 className="w-full mt-2 py-2.5 rounded-xl text-white text-sm font-bold"
-                style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",opacity:(sending||!text.trim())?0.5:1}}>
+                style={{background:"#7c6fe0",opacity:(sending||!text.trim())?0.5:1}}>
                 {sending?"Sending…":"Send to all guests"}
               </button>
             </div>
@@ -3421,7 +3384,7 @@ function CalendarsStrip({ user, showToast, onFilter, activeCalendar }){
               border:activeCalendar===c.id?"1px solid rgba(167,139,250,0.6)":`1px solid ${BORDER}`}}>
               <button onClick={()=>onFilter(activeCalendar===c.id?null:c.id)} className="w-full text-left">
                 <div className="flex items-center gap-2 mb-1.5">
-                  <div className="w-8 h-8 rounded-xl flex items-center justify-center text-sm flex-shrink-0" style={{background:c.color||"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>
+                  <div className="w-8 h-8 rounded-xl flex items-center justify-center text-sm flex-shrink-0" style={{background:c.color||"#7c6fe0"}}>
                     {c.emoji||"📅"}
                   </div>
                   <div className="min-w-0">
@@ -3435,7 +3398,7 @@ function CalendarsStrip({ user, showToast, onFilter, activeCalendar }){
                 className="w-full py-1.5 rounded-xl text-[11px] font-bold transition-colors"
                 style={following[c.id]
                   ? {background:"rgba(255,255,255,0.08)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}
-                  : {background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}}>
+                  : {background:"#7c6fe0",color:"#fff"}}>
                 {following[c.id]?"✓ Following":"+ Follow"}
               </button>
             </div>
@@ -3557,7 +3520,7 @@ function EventGroupChat({ event, user, canPost, onClose }){
                   {!mine&&<div className="text-white/40 text-[10px] mb-0.5 px-1">{m.sender?.name||"Member"}</div>}
                   <div className="px-3 py-2 rounded-2xl text-sm whitespace-pre-wrap"
                     style={mine
-                      ? {background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}
+                      ? {background:"#7c6fe0",color:"#fff"}
                       : {background:"rgba(255,255,255,0.07)",color:"rgba(255,255,255,0.85)"}}>
                     {m.body}
                   </div>
@@ -3579,7 +3542,7 @@ function EventGroupChat({ event, user, canPost, onClose }){
               className="flex-1 rounded-2xl px-4 py-2.5 text-white placeholder-white/25 focus:outline-none"
               style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
             <button onClick={send} disabled={sending||!text.trim()}
-              className="px-4 rounded-2xl text-white font-bold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",opacity:(sending||!text.trim())?0.5:1}}>↑</button>
+              className="px-4 rounded-2xl text-white font-bold" style={{background:"#7c6fe0",opacity:(sending||!text.trim())?0.5:1}}>↑</button>
             </div>
           </div>
         ) : (
@@ -3598,6 +3561,8 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
   const [pendingAtt, setPendingAtt] = useState({});
   const [myEventsOpen, setMyEventsOpen] = useState(true);
   const [myPastOpen, setMyPastOpen] = useState(false);
+  const [allPastOpen, setAllPastOpen] = useState(false);
+  const [browseOpen, setBrowseOpen] = useState(false);
   const [attCounts, setAttCounts] = useState({});
   const [pendingCounts, setPendingCounts] = useState({});
   const [waitlist, setWaitlist] = useState({});
@@ -3860,17 +3825,13 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
       {!user&&<WelcomeHero onJoin={()=>requireAuth()}/>}
 
       {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-3xl font-bold leading-tight" style={{background:"linear-gradient(135deg,#7cb9e8,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>
-            Community<br/>Events
-          </h1>
-          <p className="text-white/45 text-sm mt-1">Discover and join networking events in our community</p>
-        </div>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold leading-tight" style={{color:"#fff",letterSpacing:"-0.02em"}}>Events</h1>
         {isApproved&&(
-          <PrimaryBtn onClick={()=>showForm?setShowForm(false):openCreate()} small>
-            {showForm?"✕ Cancel":"+ Create Event"}
-          </PrimaryBtn>
+          <button type="button" onClick={()=>showForm?setShowForm(false):openCreate()}
+            className="px-4 py-2 rounded-full text-sm font-semibold text-white" style={{background:showForm?"rgba(255,255,255,0.08)":"#7c6fe0"}}>
+            {showForm?"✕ Cancel":"+ Create"}
+          </button>
         )}
       </div>
 
@@ -4025,19 +3986,19 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
       </AnimatePresence>
 
       {/* Search + filters */}
-      <Card className="p-4 space-y-3">
-        <SearchBar value={search} onChange={setSearch} placeholder="Search events by title, description, location..."/>
+      <div className="space-y-2">
+        <SearchBar value={search} onChange={setSearch} placeholder="Search events"/>
         <div className="flex gap-2">
           <select value={filterState} onChange={e=>setFilterState(e.target.value)}
-            className="flex-1 rounded-2xl px-3 py-2.5 text-sm focus:outline-none"
-            style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`,color:filterState?"white":"rgba(255,255,255,0.4)",colorScheme:"dark"}}>
-            <option value="">📍 All Locations</option>
+            className="flex-1 min-w-0 rounded-full px-3 py-2 text-sm focus:outline-none"
+            style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`,color:filterState?"white":"rgba(255,255,255,0.55)",colorScheme:"dark"}}>
+            <option value="">All locations</option>
             {["VIC","NSW","QLD","WA","SA","ACT","TAS","NT"].map(s=><option key={s} value={s}>{s}</option>)}
           </select>
           <select value={filterDate} onChange={e=>setFilterDate(e.target.value)}
-            className="flex-1 rounded-2xl px-3 py-2.5 text-sm focus:outline-none"
-            style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`,color:filterDate?"white":"rgba(255,255,255,0.4)",colorScheme:"dark"}}>
-            <option value="">📅 All Dates</option>
+            className="flex-1 min-w-0 rounded-full px-3 py-2 text-sm focus:outline-none"
+            style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`,color:filterDate?"white":"rgba(255,255,255,0.55)",colorScheme:"dark"}}>
+            <option value="">Any date</option>
             <option value="today">Today</option>
             <option value="week">This Week</option>
             <option value="month">This Month</option>
@@ -4048,7 +4009,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
         {(filterState||filterDate||search)&&(
           <button onClick={()=>{setSearch("");setFilterState("");setFilterDate("");}} className="text-white/40 text-xs hover:text-white/70 transition-colors">✕ Clear filters</button>
         )}
-      </Card>
+      </div>
 
       {/* #14 Post-event follow-up prompt */}
       {user&&(
@@ -4057,8 +4018,12 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
           showToast={showToast}/>
       )}
 
-      {/* Featured Calendars (follow system) */}
-      <CalendarsStrip user={user} showToast={showToast} onFilter={setCalFilter} activeCalendar={calFilter}/>
+      {/* Browse calendars, topics and places — tucked away to keep the list clean */}
+      <button type="button" onClick={()=>setBrowseOpen(o=>!o)} className="w-full flex items-center justify-between py-1 text-left">
+        <span className="text-white/60 text-sm font-medium">Browse calendars, topics & places</span>
+        <span className="text-white/35 text-sm">{browseOpen?"Hide":"Show"}</span>
+      </button>
+      {(browseOpen||calFilter)&&<CalendarsStrip user={user} showToast={showToast} onFilter={setCalFilter} activeCalendar={calFilter}/>}
 
       {/* ═══ DISCOVER: Browse by Category & City (Luma-style) ═══ */}
       {(()=>{
@@ -4075,6 +4040,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
           if(city) cityMap[city]=(cityMap[city]||0)+1;
         });
         const cities = Object.entries(cityMap).sort((a,b)=>b[1]-a[1]).slice(0,8);
+        if(!browseOpen) return null;
         if(cats.length===0 && cities.length===0) return null;
         const CAT_ICON = {DeepTech:"🧬",SaaS:"☁️",FinTech:"💳",Web3:"⛓️",EdTech:"🎓",Climate:"🌏",HealthTech:"🩺","E-commerce":"🛒",Consumer:"📱",PropTech:"🏠",AgriTech:"🌾",Wellness:"🧘",Community:"✨"};
         const pill = (label,count,icon,onClick,active)=>(
@@ -4122,81 +4088,43 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
             const cnt=cntOf(ev);
             const full=ev.max_attendees&&takenOf(ev)>=ev.max_attendees;
             const spotsLeft = ev.max_attendees ? ev.max_attendees - cnt : null;
+            const open=()=>setSelectedEvent({...ev,attending,onWaitlist,cnt,full,past,spotsLeft});
+            const d=new Date(ev.event_date);
+            const g = themeGrad(ev.cover_url) || (!ev.cover_url ? autoGrad(ev.id||ev.title) : null);
+            const place=String(ev.location||"").split(",").map(x=>x.trim()).filter(Boolean);
+            const placeShort=place.length>1?place[place.length-1].replace(/\s+(VIC|NSW|QLD|WA|SA|TAS|ACT|NT)\b.*$/i,"").trim()||place[0]:(place[0]||"");
+            const going=(ev.guest_list_public!==false||ownsEvent(ev))?(eventAttendees[ev.id]||[]).filter(x=>x&&x.name):[];
+            const pillBase="flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold";
+            let action=null;
+            if(past) action=null;
+            else if(ownsEvent(ev)) action=<button type="button" onClick={open} className={pillBase} style={{background:"rgba(255,255,255,0.06)",color:"rgba(255,255,255,0.85)",border:"1px solid rgba(255,255,255,0.12)"}}>Manage</button>;
+            else if(myStatus==="approved") action=<button type="button" onClick={open} className={pillBase} style={{background:"rgba(16,185,129,0.14)",color:"#34d399"}}>✓ Going</button>;
+            else if(myStatus==="pending") action=<button type="button" onClick={open} className={pillBase} style={{background:"rgba(245,158,11,0.14)",color:"#fbbf24"}}>Pending</button>;
+            else if(onWaitlist) action=<button type="button" onClick={open} className={pillBase} style={{background:"rgba(255,255,255,0.06)",color:"rgba(255,255,255,0.7)"}}>Waitlist</button>;
+            else if(!isCreator(ev)) action=<button type="button" onClick={(e)=>{ e.stopPropagation(); if(full||ev.reg_question){ open(); return; } toggleAttend(ev.id); }} className={`${pillBase} text-white`} style={{background:full?"rgba(255,255,255,0.08)":"#7c6fe0"}}>{full?"Full":"Join"}</button>;
             return (
-              <motion.div key={ev.id} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{delay:i*0.03}}>
-                <Card className={`overflow-hidden cursor-pointer transition-all hover:border-white/20 ${past?"opacity-50":""}`}>
-                  {(()=>{
-                    const g = themeGrad(ev.cover_url) || (!ev.cover_url ? autoGrad(ev.id||ev.title) : null);
-                    return (
-                      <div onClick={()=>setSelectedEvent({...ev,attending,onWaitlist,cnt,full,past,spotsLeft})} className="w-full overflow-hidden relative" style={{aspectRatio:"16/9",background:g||"transparent"}}>
-                        {g ? (
-                          <div className="absolute inset-0 flex items-center justify-center p-5">
-                            <div className="text-center">
-                              <div className="text-white font-bold leading-tight" style={{fontSize:"clamp(15px,4.5vw,22px)",textShadow:"0 2px 12px rgba(0,0,0,0.35)"}}>{ev.title}</div>
-                              <div className="text-white/80 text-xs mt-1.5">{new Date(ev.event_date).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})}</div>
-                            </div>
-                          </div>
-                        ) : <img loading="lazy" decoding="async" src={ev.cover_url} alt={ev.title} className="w-full h-full object-cover"/>}
-                      </div>
-                    );
-                  })()}
-                  <div className="p-5">
-                    <div onClick={()=>setSelectedEvent({...ev,attending,onWaitlist,cnt,full,past,spotsLeft})}>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="font-bold text-white text-base mb-1">{ev.title}</div>
-                        {ownsEvent(ev)&&<span className="text-xs px-2 py-0.5 rounded-full flex-shrink-0" style={{background:"rgba(124,111,224,0.15)",color:"#a78bfa"}}>Your event</span>}
-                      </div>
-                      <div className="text-white/40 text-sm mb-3">Hosted by {ev.creator?.name||"Community"}</div>
-                      {ev.description&&<p className="text-white/50 text-sm leading-relaxed mb-4 line-clamp-2">{ev.description}</p>}
-                      <div className="space-y-2 mb-4">
-                        <div className="flex items-center gap-2 text-white/45 text-sm">
-                          <span><Ic e="📅"/></span> {fmtDate(ev.event_date)}
-                          <span className="ml-2"><Ic e="🕐"/></span> {fmtTime(ev.event_date)}
-                        </div>
-                        {ev.location&&<div className="flex items-center gap-2 text-white/45 text-sm"><span><Ic e="📍"/></span>{ev.location}</div>}
-                        <div className="flex items-center gap-2 text-white/45 text-sm">
-                          {(()=>{
-                            // Faces of who's going (only when the guest list is public)
-                            const going=(ev.guest_list_public!==false||ownsEvent(ev))?(eventAttendees[ev.id]||[]).filter(g=>g&&g.name):[];
-                            if(going.length===0||past) return <><span><Ic e="👥"/></span> {cnt}{ev.max_attendees?` / ${ev.max_attendees}`:""} attending</>;
-                            return (
-                              <>
-                                <span className="flex items-center" style={{marginLeft:"6px"}}>
-                                  {going.slice(0,4).map((g,gi)=>(<span key={g.id} style={{marginLeft:"-6px",zIndex:4-gi}}><Av name={g.name} url={g.avatar_url} color={pal(g.id)} size="xs" ring/></span>))}
-                                </span>
-                                <span className="text-white/70">{String(going[0].name).split(" ")[0]}{cnt>1?` + ${cnt-1}`:""} going</span>
-                              </>
-                            );
-                          })()}
-                          {spotsLeft!=null && spotsLeft>0 && !past && <span className="text-emerald-400/70 text-xs ml-1">· {spotsLeft} spots left</span>}
-                          {full && !past && <span className="text-red-400/70 text-xs ml-1">· Full</span>}
-                        </div>
-                      </div>
-                      {ev.industry_tags?.length>0&&(
-                        <div className="flex flex-wrap gap-2 mb-4">{ev.industry_tags.map(t=><SkillChip key={t} label={t}/>)}</div>
-                      )}
-                    </div>
-                    {ownsEvent(ev)&&(
-                      <OutlineBtn onClick={()=>setSelectedEvent({...ev,attending,onWaitlist,cnt,full,past,spotsLeft})} className="w-full mb-2" small>
-                        <Ic e="👥"/> View Attendees ({cnt})
-                      </OutlineBtn>
-                    )}
-                    {ownsEvent(ev)&&!past&&(
-                      <OutlineBtn onClick={()=>openEdit(ev)} className="w-full mb-2" small>✎ Edit Event</OutlineBtn>
-                    )}
-                    {!past&&!isCreator(ev)&&(
-                      myStatus==="approved"
-                        ? <OutlineBtn onClick={()=>toggleAttend(ev.id)} className="w-full" small>✓ Registered — Cancel</OutlineBtn>
-                        : myStatus==="pending"
-                        ? <OutlineBtn onClick={()=>toggleAttend(ev.id)} className="w-full" small>⏳ Awaiting Host Approval — Cancel</OutlineBtn>
-                        : <PrimaryBtn onClick={()=>toggleAttend(ev.id)} className="w-full" disabled={!!full}>
-                            {full?"Event Full":"Register to Attend"}
-                          </PrimaryBtn>
-                    )}
-                    {past&&<div className="text-center text-white/30 text-sm py-2">This event has ended</div>}
+              <div key={ev.id} className={`flex items-center gap-3 py-3 ${past?"opacity-50":""}`} style={{borderBottom:`1px solid ${BORDER}`}}>
+                <button type="button" onClick={open} className="flex items-center gap-3 flex-1 min-w-0 text-left">
+                  <div className="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 relative flex flex-col items-center justify-center" style={{background:g||"#1a1f33"}}>
+                    {!g&&ev.cover_url&&<img loading="lazy" decoding="async" src={ev.cover_url} alt="" className="absolute inset-0 w-full h-full object-cover"/>}
+                    {!g&&ev.cover_url&&<div className="absolute inset-0" style={{background:"rgba(0,0,0,0.35)"}}/>}
+                    <div className="relative text-white text-lg font-bold leading-none">{d.getDate()}</div>
+                    <div className="relative text-white/85 text-[10px] font-semibold uppercase mt-0.5">{d.toLocaleDateString("en-AU",{month:"short"})}</div>
                   </div>
-                </Card>
-              </motion.div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-white text-[15px] font-semibold truncate">{ev.title}</div>
+                    <div className="text-white/50 text-xs truncate mt-0.5">{d.toLocaleDateString("en-AU",{weekday:"short"})} · {fmtTime(ev.event_date)}{placeShort?` · ${placeShort}`:""}</div>
+                    <div className="text-white/35 text-xs truncate mt-0.5 flex items-center gap-1.5">
+                      {going.length>0&&!past&&<span className="flex items-center" style={{marginLeft:"5px"}}>{going.slice(0,3).map((x,gi)=>(<span key={x.id} style={{marginLeft:"-5px",zIndex:3-gi}}><Av name={x.name} url={x.avatar_url} color={pal(x.id)} size="xs"/></span>))}</span>}
+                      <span>{cnt} going</span>
+                      {ownsEvent(ev)&&<span className="text-[#c4b5fd]">· Your event</span>}
+                      {!ownsEvent(ev)&&spotsLeft!=null&&spotsLeft>0&&spotsLeft<=10&&!past&&<span className="text-emerald-400/80">· {spotsLeft} left</span>}
+                      {past&&<span>· Ended</span>}
+                    </div>
+                  </div>
+                </button>
+                {action}
+              </div>
             );
           };
           return (
@@ -4245,7 +4173,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                               <div key={pr.id} className="flex items-center gap-3">
                                 <Av name={pr.name} url={pr.avatar_url} color={pal(pr.id)} size="xs" ring/>
                                 <div className="flex-1 min-w-0"><div className="text-white text-sm font-semibold truncate">{pr.name}</div><div className="text-white/40 text-xs truncate">{pr.role}{pr.location?` · ${pr.location}`:""}</div></div>
-                                <button onClick={()=>respondToAttendee(ev.id,pr.id,"approved")} className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>✓ Approve</button>
+                                <button onClick={()=>respondToAttendee(ev.id,pr.id,"approved")} className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white" style={{background:"#7c6fe0"}}>✓ Approve</button>
                                 <button onClick={()=>respondToAttendee(ev.id,pr.id,"declined")} className="px-3 py-1.5 rounded-xl text-xs font-semibold" style={{background:"rgba(239,68,68,0.12)",color:"#f87171"}}>✕</button>
                               </div>
                             ))}</div>
@@ -4278,7 +4206,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                         return (
                           <>
                             {upcoming.length>0
-                              ? <div className="space-y-4">{upcoming.map(renderCard)}</div>
+                              ? <div>{upcoming.map(renderCard)}</div>
                               : <div className="text-white/30 text-sm text-center py-4">No upcoming events — tap "+ Create" to add one.</div>}
 
                             {past.length>0&&(
@@ -4291,7 +4219,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                                   </span>
                                   <span className="text-white/40 text-lg">{myPastOpen?"▾":"▸"}</span>
                                 </button>
-                                {myPastOpen&&<div className="space-y-4 mt-3">{past.map(renderCard)}</div>}
+                                {myPastOpen&&<div className="mt-2">{past.map(renderCard)}</div>}
                               </div>
                             )}
                           </>
@@ -4306,45 +4234,10 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
               <div className="mb-8">
                 <SectionLabel
                   icon={<svg className="w-5 h-5 text-white/50" fill="none" viewBox="0 0 24 24" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>}
-                  text="Future Events" count={futureEvents.length}/>
+                  text="Upcoming" count={futureEvents.length}/>
                 {futureEvents.length===0
                   ? <div className="text-white/30 text-sm text-center py-6">No upcoming events.</div>
-                  : (()=>{
-                      // Group by day, Luma-style timeline
-                      const groups=[];
-                      futureEvents.forEach(ev=>{
-                        const d=new Date(ev.event_date); d.setHours(0,0,0,0);
-                        const key=d.toISOString().slice(0,10);
-                        let g=groups.find(x=>x.key===key);
-                        if(!g){ g={key,date:d,items:[]}; groups.push(g); }
-                        g.items.push(ev);
-                      });
-                      const today=new Date(); today.setHours(0,0,0,0);
-                      const tomorrow=new Date(today); tomorrow.setDate(tomorrow.getDate()+1);
-                      const dayLabel=(d)=>{
-                        if(d.getTime()===today.getTime()) return "Today";
-                        if(d.getTime()===tomorrow.getTime()) return "Tomorrow";
-                        return d.toLocaleDateString("en-AU",{weekday:"long"});
-                      };
-                      let n=0;
-                      return (
-                        <div className="relative">
-                          {/* timeline rail */}
-                          <div className="absolute top-2 bottom-2" style={{left:"5px",width:"1px",background:BORDER}}/>
-                          {groups.map(g=>(
-                            <div key={g.key} className="relative pl-7 mb-6">
-                              {/* date dot */}
-                              <div className="absolute rounded-full" style={{left:"0px",top:"6px",width:"11px",height:"11px",background:"#0f1320",border:"2px solid rgba(167,139,250,0.8)"}}/>
-                              <div className="flex items-baseline gap-2 mb-3">
-                                <span className="text-white font-bold text-sm">{dayLabel(g.date)}</span>
-                                <span className="text-white/35 text-xs">{g.date.toLocaleDateString("en-AU",{day:"numeric",month:"short"})}</span>
-                              </div>
-                              <div className="space-y-4">{g.items.map(ev=>renderCard(ev,n++))}</div>
-                            </div>
-                          ))}
-                        </div>
-                      );
-                    })()}
+                  : <div>{[...futureEvents].sort((a,b)=>new Date(a.event_date)-new Date(b.event_date)).map((ev,i)=>renderCard(ev,i))}</div>}
               </div>
 
               {/* PAST EVENTS */}
@@ -4353,7 +4246,9 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                   <SectionLabel
                     icon={<span className="text-white/40">🕓</span>}
                     text="Past Events" count={pastEvents.length}/>
-                  <div className="space-y-4" style={{opacity:0.7}}>{pastEvents.map(renderCard)}</div>
+                  {allPastOpen
+                    ? <div>{pastEvents.map(renderCard)}</div>
+                    : <button type="button" onClick={()=>setAllPastOpen(true)} className="w-full py-2.5 rounded-xl text-white/55 text-sm" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>Show past events</button>}
                 </div>
               )}
             </>
@@ -4613,7 +4508,7 @@ function EventsTab({ user, profile, isApproved, showToast, requireAuth, isAdmin,
                 {/* Door scanner (host) */}
                 {isCreator(selectedEvent)&&!String(selectedEvent.id).startsWith("e")&&(
                   <button onClick={()=>setShowScanner(selectedEvent)}
-                    className="w-full py-3 rounded-2xl text-white font-bold mb-2" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>
+                    className="w-full py-3 rounded-2xl text-white font-bold mb-2" style={{background:"#7c6fe0"}}>
                     <Ic e="📷"/> Scan Tickets / Check-in
                   </button>
                 )}
@@ -4805,19 +4700,19 @@ function MyProjects({ user, isAdmin, showToast }) {
         <div className="space-y-1.5">
           <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Industry</label>
           <div className="flex flex-wrap gap-2">{INDUSTRIES.map(ind=>(
-            <button key={ind} onClick={()=>setF(x=>({...x,project_industry:ind}))} className="px-3 py-1.5 rounded-2xl text-xs font-semibold transition-all" style={f.project_industry===ind?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>{ind}</button>
+            <button key={ind} onClick={()=>setF(x=>({...x,project_industry:ind}))} className="px-3 py-1.5 rounded-2xl text-xs font-semibold transition-all" style={f.project_industry===ind?{background:"#7c6fe0",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>{ind}</button>
           ))}</div>
         </div>
         <div className="space-y-1.5">
           <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Stage</label>
           <div className="flex flex-wrap gap-2">{["Idea","Prototype","MVP","Launched","Revenue","Scaling"].map(st=>(
-            <button key={st} onClick={()=>setF(x=>({...x,project_stage:st}))} className="px-3 py-1.5 rounded-2xl text-xs font-semibold transition-all" style={f.project_stage===st?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>{st}</button>
+            <button key={st} onClick={()=>setF(x=>({...x,project_stage:st}))} className="px-3 py-1.5 rounded-2xl text-xs font-semibold transition-all" style={f.project_stage===st?{background:"#7c6fe0",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>{st}</button>
           ))}</div>
         </div>
         <div className="space-y-1.5">
           <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Funding Status</label>
           <div className="flex flex-wrap gap-2">{["Bootstrapped","Pre-seed","Seed","Series A+","Grant funded","Seeking investment"].map(fn=>(
-            <button key={fn} onClick={()=>setF(x=>({...x,funding_status:fn}))} className="px-3 py-1.5 rounded-2xl text-xs font-semibold transition-all" style={f.funding_status===fn?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>{fn}</button>
+            <button key={fn} onClick={()=>setF(x=>({...x,funding_status:fn}))} className="px-3 py-1.5 rounded-2xl text-xs font-semibold transition-all" style={f.funding_status===fn?{background:"#7c6fe0",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>{fn}</button>
           ))}</div>
         </div>
         <div className="space-y-1.5">
@@ -4832,7 +4727,7 @@ function MyProjects({ user, isAdmin, showToast }) {
           <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Looking For (select all that apply)</label>
           <div className="flex flex-wrap gap-2">{PARTNER_ROLES.map(r=>{
             const sel=f.roles_needed?.includes(r);
-            return <button key={r} onClick={()=>setF(x=>({...x,roles_needed:sel?x.roles_needed.filter(y=>y!==r):[...(x.roles_needed||[]),r]}))} className="px-3 py-1.5 rounded-2xl text-xs font-semibold transition-all" style={sel?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>{sel?"✓ ":""}{r}</button>;
+            return <button key={r} onClick={()=>setF(x=>({...x,roles_needed:sel?x.roles_needed.filter(y=>y!==r):[...(x.roles_needed||[]),r]}))} className="px-3 py-1.5 rounded-2xl text-xs font-semibold transition-all" style={sel?{background:"#7c6fe0",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>{sel?"✓ ":""}{r}</button>;
           })}</div>
         </div>
         <PrimaryBtn onClick={saveProject} loading={saving} className="w-full">{editing==="new"?"Create Project":"Save Changes"}</PrimaryBtn>
@@ -4847,7 +4742,7 @@ function MyProjects({ user, isAdmin, showToast }) {
           <span className="text-white font-bold">My Projects</span>
           <span className="text-white/35 text-xs ml-2">{projects.length}/{LIMIT}</span>
         </div>
-        <button onClick={startNew} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>+ New</button>
+        <button onClick={startNew} className="px-3 py-1.5 rounded-xl text-sm font-semibold text-white" style={{background:"#7c6fe0"}}>+ New</button>
       </div>
       {loading&&<SkeletonList n={2}/>}
       {!loading&&projects.length===0&&(
@@ -5058,7 +4953,7 @@ function ReplyThread({ post, user, profile, other, showToast }){
         {(msgs||[]).map(m=>{ const mine=m.user_id===user.id; return (
           <div key={m.id} className={`flex ${mine?"justify-end":"justify-start"}`}>
             <div className="max-w-[82%] px-3.5 py-2 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap"
-              style={mine?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff",borderBottomRightRadius:"6px"}:{background:"rgba(255,255,255,0.07)",color:"rgba(255,255,255,0.85)",borderBottomLeftRadius:"6px"}}>
+              style={mine?{background:"#7c6fe0",color:"#fff",borderBottomRightRadius:"6px"}:{background:"rgba(255,255,255,0.07)",color:"rgba(255,255,255,0.85)",borderBottomLeftRadius:"6px"}}>
               {m.body}
               <div className="text-[10px] mt-1" style={{opacity:0.6}}>{timeAgo(m.created_at)}</div>
             </div>
@@ -5179,7 +5074,7 @@ function NewPostSheet({ user, onClose, onPosted, showToast }){
         <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>
           {[["ask","I'm looking for…"],["offer","I can offer…"]].map(([k,l])=>(
             <button key={k} type="button" onClick={()=>setF(x=>({...x,kind:k}))} className="py-2.5 rounded-xl text-sm font-semibold transition-all"
-              style={f.kind===k?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{color:"rgba(255,255,255,0.55)"}}>{l}</button>
+              style={f.kind===k?{background:"#7c6fe0",color:"#fff"}:{color:"rgba(255,255,255,0.55)"}}>{l}</button>
           ))}
         </div>
         <input value={f.title} onChange={e=>setF(x=>({...x,title:e.target.value}))} maxLength={140}
@@ -5217,12 +5112,14 @@ function AsksBoard({ user, profile, isApproved, isAdmin, showToast }){
     .sort((a,b)=>(a.status==="closed")-(b.status==="closed"));
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl p-5" style={{background:"linear-gradient(135deg,rgba(124,111,224,0.18),rgba(124,185,232,0.06))",border:"1px solid rgba(167,139,250,0.28)"}}>
-        <div className="text-white font-bold text-base">Ask the community</div>
-        <div className="text-white/50 text-xs mt-1 mb-4">Need an intro, a supplier or advice? Or have something to offer? Members reply to you privately.</div>
-        <button type="button" onClick={()=>{ if(!isApproved){ showToast("Your account is pending admin approval","error"); return; } setShowNew(true); }}
-          className="abaa-gradient w-full py-3 rounded-2xl text-white text-sm font-bold">+ New ask or offer</button>
-      </div>
+      <button type="button" onClick={()=>{ if(!isApproved){ showToast("Your account is pending admin approval","error"); return; } setShowNew(true); }}
+        className="w-full flex items-center gap-3 p-3 pl-4 rounded-2xl text-left" style={{background:CARD_BG,border:`1px solid ${BORDER}`}}>
+        <span className="flex-1 min-w-0">
+          <span className="block text-white/80 text-sm">Ask for an intro, supplier or advice…</span>
+          <span className="block text-white/35 text-xs mt-0.5">Or offer help. Members reply to you privately.</span>
+        </span>
+        <span className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xl flex-shrink-0" style={{background:"#7c6fe0"}}>+</span>
+      </button>
       <div className="flex gap-2 overflow-x-auto pb-1" style={{scrollbarWidth:"none"}}>
         <Pill active={kind==="all"&&!mineOnly} onClick={()=>{setKind("all");setMineOnly(false);}}>All</Pill>
         <Pill dot="#fbbf24" active={kind==="ask"&&!mineOnly} onClick={()=>{setKind("ask");setMineOnly(false);}}>Asks</Pill>
@@ -5311,7 +5208,7 @@ function PerkSheet({ perk, user, isAdmin, showToast, onClose, onChanged }){
   return (
     <Sheet title={perk.business_name} subtitle={perk.category} onClose={onClose}>
       <div className="space-y-4">
-        <div className="rounded-3xl p-5 text-center" style={{background:"linear-gradient(135deg,rgba(124,111,224,0.25),rgba(124,185,232,0.08))",border:"1px solid rgba(167,139,250,0.3)"}}>
+        <div className="rounded-3xl p-5 text-center" style={{background:"rgba(124,111,224,0.10)",border:"1px solid rgba(167,139,250,0.3)"}}>
           <div className="text-3xl font-extrabold" style={{background:"linear-gradient(135deg,#fff,#c4b5fd)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>{perk.offer}</div>
           <div className="text-white/75 text-sm mt-1">{perk.title}</div>
           {perk.expires_at&&<div className="text-white/40 text-[11px] mt-2">Ends {new Date(perk.expires_at).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"})}</div>}
@@ -5375,7 +5272,7 @@ function PerksBoard({ user, profile, isApproved, isAdmin, showToast }){
         <div className="space-y-3">
           {list.map(p=>(
             <button key={p.id} type="button" onClick={()=>setOpen(p)} className="abaa-lift w-full text-left rounded-3xl overflow-hidden flex" style={{background:CARD_BG,border:`1px solid ${BORDER}`}}>
-              <div className="w-28 flex-shrink-0 flex items-center justify-center p-3 text-center" style={{background:"linear-gradient(160deg,rgba(124,111,224,0.35),rgba(124,185,232,0.12))",borderRight:"1.5px dashed rgba(255,255,255,0.12)"}}>
+              <div className="w-28 flex-shrink-0 flex items-center justify-center p-3 text-center" style={{background:"rgba(124,111,224,0.10)",borderRight:"1.5px dashed rgba(255,255,255,0.12)"}}>
                 <span className="text-white font-extrabold text-base leading-tight break-words">{p.offer}</span>
               </div>
               <div className="flex-1 min-w-0 p-4">
@@ -5420,7 +5317,7 @@ function MentorsList({ user, profile, isApproved, isAdmin, showToast, onGoTab })
       </div>
       {!profile?.is_mentor&&(
         <button type="button" onClick={()=>onGoTab&&onGoTab("profile")} className="w-full flex items-center gap-3 p-4 rounded-3xl text-left"
-          style={{background:"linear-gradient(135deg,rgba(124,185,232,0.14),rgba(124,111,224,0.06))",border:"1px solid rgba(124,185,232,0.3)"}}>
+          style={{background:"rgba(124,111,224,0.08)",border:"1px solid rgba(124,185,232,0.3)"}}>
           <span className="text-2xl"><Ic e="🧭"/></span>
           <div className="flex-1 min-w-0"><div className="text-white font-semibold text-sm">Become a mentor</div><div className="text-white/45 text-xs">Give back with a few short chats a month</div></div>
           <span className="text-white/30 text-xl">›</span>
@@ -5509,7 +5406,7 @@ function CircleChat({ circle, user, profile, isAdmin, showToast, onClose, onLeav
               <div className="max-w-[78%]">
                 {showName&&<div className="text-white/45 text-[11px] mb-0.5 ml-1">{who.name||"Member"}</div>}
                 <div className="px-3.5 py-2 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap break-words"
-                  style={mine?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff",borderBottomRightRadius:"6px"}:{background:"rgba(255,255,255,0.07)",color:"rgba(255,255,255,0.85)",borderBottomLeftRadius:"6px"}}>
+                  style={mine?{background:"#7c6fe0",color:"#fff",borderBottomRightRadius:"6px"}:{background:"rgba(255,255,255,0.07)",color:"rgba(255,255,255,0.85)",borderBottomLeftRadius:"6px"}}>
                   {m.body}
                   <div className="text-[10px] mt-1 flex items-center gap-2" style={{opacity:0.6}}>{timeAgo(m.created_at)}{(mine||isAdmin)&&<button type="button" onClick={()=>del(m)} className="underline">delete</button>}</div>
                 </div>
@@ -5595,7 +5492,7 @@ function CirclesBoard({ user, profile, isApproved, isAdmin, showToast }){
           {sorted.map(c=>{ const ids=members[c.id]||[]; const me=joined(c); return (
             <Card key={c.id} className="p-4">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 text-[#c4b5fd]" style={{background:"linear-gradient(135deg,rgba(124,111,224,0.25),rgba(124,185,232,0.1))",border:"1px solid rgba(167,139,250,0.25)"}}><Ic n={c.icon||"users"} size={20}/></div>
+                <div className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 text-[#c4b5fd]" style={{background:"rgba(124,111,224,0.10)",border:"1px solid rgba(167,139,250,0.25)"}}><Ic n={c.icon||"users"} size={20}/></div>
                 <button type="button" onClick={()=>me&&setOpen({...c,count:ids.length})} className="flex-1 min-w-0 text-left">
                   <div className="text-white font-semibold text-sm truncate">{c.name}</div>
                   <div className="text-white/45 text-xs truncate">{c.description||"Members chat"}</div>
@@ -5627,20 +5524,17 @@ function CommunityTab({ user, profile, isApproved, showToast, requireAuth, isAdm
   return (
     <motion.div initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-14}} transition={{duration:0.28}} className="space-y-5">
       <div>
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <h1 className="text-3xl font-bold leading-tight" style={{background:"linear-gradient(135deg,#7cb9e8,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Community</h1>
-            <p className="text-white/45 text-sm mt-1">Help each other grow</p>
-          </div>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold leading-tight" style={{color:"#fff",letterSpacing:"-0.02em"}}>Community</h1>
           <a href="/?directory=1" className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`,color:"#c4b5fd"}}><Ic n="building" size={13}/>Directory</a>
         </div>
       </div>
-      <div className="flex gap-1 p-1 rounded-2xl overflow-x-auto" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`,scrollbarWidth:"none"}}>
+      <div className="flex gap-5 overflow-x-auto -mt-1" style={{borderBottom:`1px solid ${BORDER}`,scrollbarWidth:"none"}}>
         {COMMUNITY_SECTIONS.map(([id,label])=>(
-          <button key={id} type="button" onClick={()=>setSection(id)} className="relative flex-1 whitespace-nowrap py-2.5 px-2 rounded-xl text-[11px] font-semibold leading-tight transition-all"
-            style={section===id?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff",boxShadow:"0 4px 14px rgba(124,111,224,0.3)"}:{color:"rgba(255,255,255,0.5)"}}>
+          <button key={id} type="button" onClick={()=>setSection(id)} className="relative whitespace-nowrap pb-2.5 pt-1 text-sm font-semibold transition-colors"
+            style={section===id?{color:"#fff",boxShadow:"inset 0 -2px 0 #a78bfa"}:{color:"rgba(255,255,255,0.45)"}}>
             {label}
-            {id==="projects"&&projectBadge>0&&<span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-0.5 rounded-full text-[9px] font-bold text-white flex items-center justify-center" style={{background:"#ef4444"}}>{projectBadge>9?"9+":projectBadge}</span>}
+            {id==="projects"&&projectBadge>0&&<span className="absolute top-0 -right-3 min-w-[14px] h-[14px] px-0.5 rounded-full text-[9px] font-bold text-white flex items-center justify-center" style={{background:"#ef4444"}}>{projectBadge>9?"9+":projectBadge}</span>}
           </button>
         ))}
       </div>
@@ -5708,7 +5602,7 @@ function ProjectsTab({ user, profile, isApproved, showToast, requireAuth, isAdmi
     <motion.div initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-14}} transition={{duration:0.28}} className="space-y-6">
       {!embedded&&(
       <div>
-        <h1 className="text-3xl font-bold leading-tight" style={{background:"linear-gradient(135deg,#7cb9e8,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Discover Projects</h1>
+        <h1 className="text-2xl font-bold leading-tight" style={{color:"#fff",letterSpacing:"-0.02em"}}>Discover Projects</h1>
         <p className="text-white/45 text-sm mt-1">Find projects to join and request to partner up</p>
       </div>
       )}
@@ -5720,7 +5614,7 @@ function ProjectsTab({ user, profile, isApproved, showToast, requireAuth, isAdmi
       <div className="space-y-3">
         <div className="flex gap-2">
           <div className="flex-1"><SearchBar value={search} onChange={setSearch} placeholder="Search projects by name, pitch, founder..."/></div>
-          <button onClick={()=>setShowFilters(!showFilters)} className="w-12 h-12 rounded-2xl flex items-center justify-center text-lg flex-shrink-0 transition-all" style={showFilters||filterIndustry||filterRole?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}:{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}><Ic e="⚙"/></button>
+          <button onClick={()=>setShowFilters(!showFilters)} className="w-12 h-12 rounded-2xl flex items-center justify-center text-lg flex-shrink-0 transition-all" style={showFilters||filterIndustry||filterRole?{background:"#7c6fe0"}:{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}><Ic e="⚙"/></button>
         </div>
         <AnimatePresence>
           {showFilters&&(
@@ -5729,15 +5623,15 @@ function ProjectsTab({ user, profile, isApproved, showToast, requireAuth, isAdmi
                 <div>
                   <div className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-2">Industry</div>
                   <div className="flex flex-wrap gap-1.5">
-                    <button onClick={()=>setFilterIndustry("")} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={!filterIndustry?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>All</button>
-                    {INDUSTRIES.map(ind=>(<button key={ind} onClick={()=>setFilterIndustry(filterIndustry===ind?"":ind)} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={filterIndustry===ind?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>{ind}</button>))}
+                    <button onClick={()=>setFilterIndustry("")} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={!filterIndustry?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>All</button>
+                    {INDUSTRIES.map(ind=>(<button key={ind} onClick={()=>setFilterIndustry(filterIndustry===ind?"":ind)} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={filterIndustry===ind?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>{ind}</button>))}
                   </div>
                 </div>
                 <div>
                   <div className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-2">Role Needed</div>
                   <div className="flex flex-wrap gap-1.5">
-                    <button onClick={()=>setFilterRole("")} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={!filterRole?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>All</button>
-                    {PARTNER_ROLES.map(r=>(<button key={r} onClick={()=>setFilterRole(filterRole===r?"":r)} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={filterRole===r?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>{r}</button>))}
+                    <button onClick={()=>setFilterRole("")} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={!filterRole?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>All</button>
+                    {PARTNER_ROLES.map(r=>(<button key={r} onClick={()=>setFilterRole(filterRole===r?"":r)} className="px-3 py-1 rounded-full text-xs font-medium transition-all" style={filterRole===r?{background:"#7c6fe0",color:"#fff"}:{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.5)",border:`1px solid ${BORDER}`}}>{r}</button>))}
                   </div>
                 </div>
                 {(filterIndustry||filterRole)&&<button onClick={()=>{setFilterIndustry("");setFilterRole("");}} className="text-white/40 text-xs hover:text-white/70">✕ Clear filters</button>}
@@ -5866,14 +5760,14 @@ function BookingSettings({ form, setForm }) {
                     style={{background:hours[k].on?"#7c6fe0":"rgba(255,255,255,0.12)"}}>
                     <span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all" style={{left:hours[k].on?"18px":"2px"}}/>
                   </button>
-                  <span className="text-white/70 text-xs w-20">{DAY_LABELS[k]}</span>
+                  <span className="text-white/70 text-xs w-9 flex-shrink-0">{String(DAY_LABELS[k]).slice(0,3)}</span>
                   {hours[k].on?(
-                    <div className="flex items-center gap-1.5 flex-1">
+                    <div className="flex items-center gap-1.5 flex-1 min-w-0">
                       <input type="time" value={hours[k].start} onChange={e=>setDay(k,{start:e.target.value})}
-                        className="flex-1 rounded-lg px-2 py-1.5 text-white text-xs focus:outline-none" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
+                        className="flex-1 min-w-0 w-0 rounded-lg px-1.5 py-1.5 text-white text-xs focus:outline-none" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
                       <span className="text-white/30 text-xs">–</span>
                       <input type="time" value={hours[k].end} onChange={e=>setDay(k,{end:e.target.value})}
-                        className="flex-1 rounded-lg px-2 py-1.5 text-white text-xs focus:outline-none" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
+                        className="flex-1 min-w-0 w-0 rounded-lg px-1.5 py-1.5 text-white text-xs focus:outline-none" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
                     </div>
                   ):(
                     <span className="text-white/25 text-xs">Unavailable</span>
@@ -5978,7 +5872,7 @@ function MyBookings({ user, profile, showToast }) {
                 {b.guest_note&&<div className="text-white/40 text-xs mt-1 italic">"{b.guest_note}"</div>}
                 {isPending?(
                   <div className="flex gap-2 mt-2">
-                    <button onClick={()=>accept(b)} className="flex-1 py-2 rounded-xl text-xs font-bold text-white" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>✓ Accept</button>
+                    <button onClick={()=>accept(b)} className="flex-1 py-2 rounded-xl text-xs font-bold text-white" style={{background:"#7c6fe0"}}>✓ Accept</button>
                     <button onClick={()=>decline(b)} className="flex-1 py-2 rounded-xl text-xs font-semibold text-white/60" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>Decline</button>
                   </div>
                 ):(
@@ -6105,7 +5999,7 @@ function MentorSettings({ user, profile, setProfile, showToast, bookingOn, onTur
         </div>
         <button type="button" onClick={toggle} role="switch" aria-checked={on} aria-label="Offer mentor office hours"
           className="relative flex-shrink-0 w-12 h-7 rounded-full transition-all"
-          style={{background:on?"linear-gradient(135deg,#7c6fe0,#a78bfa)":"rgba(255,255,255,0.12)"}}>
+          style={{background:on?"#7c6fe0":"rgba(255,255,255,0.12)"}}>
           <span className="absolute top-1 w-5 h-5 rounded-full bg-white transition-all" style={{left:on?"26px":"4px",boxShadow:"0 2px 6px rgba(0,0,0,0.3)"}}/>
         </button>
       </div>
@@ -6183,7 +6077,7 @@ const isStandalone=()=>window.matchMedia?.("(display-mode: standalone)").matches
 function Toggle({ on, onClick, label, disabled }){
   return (
     <button type="button" onClick={onClick} disabled={disabled} role="switch" aria-checked={!!on} aria-label={label}
-      className="relative flex-shrink-0 w-12 h-7 rounded-full transition-all" style={{background:on?"linear-gradient(135deg,#7c6fe0,#a78bfa)":"rgba(255,255,255,0.12)",opacity:disabled?0.5:1}}>
+      className="relative flex-shrink-0 w-12 h-7 rounded-full transition-all" style={{background:on?"#7c6fe0":"rgba(255,255,255,0.12)",opacity:disabled?0.5:1}}>
       <span className="absolute top-1 w-5 h-5 rounded-full bg-white transition-all" style={{left:on?"26px":"4px",boxShadow:"0 2px 6px rgba(0,0,0,0.3)"}}/>
     </button>
   );
@@ -6277,7 +6171,7 @@ function LanguageCard({ user }){
         <div className="flex p-1 rounded-full" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}} translate="no">
           {[["en","English"],["zh","繁體中文"]].map(([v,l])=>(
             <button key={v} type="button" onClick={()=>choose(v)} className="notranslate px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all"
-              style={lang===v?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{color:"rgba(255,255,255,0.55)"}}>{l}</button>
+              style={lang===v?{background:"#7c6fe0",color:"#fff"}:{color:"rgba(255,255,255,0.55)"}}>{l}</button>
           ))}
         </div>
       </div>
@@ -6305,7 +6199,7 @@ function InstallAppCard({ compact=false }){
   return (
     <>
       <div className="rounded-3xl p-4 flex items-center gap-3"
-        style={{background:"linear-gradient(135deg,rgba(124,111,224,0.16),rgba(124,185,232,0.06))",border:"1px solid rgba(167,139,250,0.28)"}}>
+        style={{background:"rgba(124,111,224,0.10)",border:"1px solid rgba(167,139,250,0.28)"}}>
         <img loading="lazy" decoding="async" src="/icon-192.png" alt="" className="w-11 h-11 rounded-xl flex-shrink-0" style={{boxShadow:"0 6px 18px rgba(124,111,224,0.35)"}}/>
         <div className="flex-1 min-w-0">
           <div className="text-white font-semibold text-sm">Get the ABAA app</div>
@@ -6377,7 +6271,7 @@ function WelcomeHero({ onJoin }){
     ["card","Your digital card","Free business card with QR and a booking page"],
   ];
   return (
-    <div className="rounded-3xl p-6 relative overflow-hidden" style={{background:"linear-gradient(150deg,rgba(124,111,224,0.22),rgba(13,16,36,0.6) 60%,rgba(124,185,232,0.12))",border:"1px solid rgba(167,139,250,0.3)"}}>
+    <div className="rounded-3xl p-6 relative overflow-hidden" style={{background:"rgba(124,111,224,0.10)",border:"1px solid rgba(167,139,250,0.3)"}}>
       <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full pointer-events-none" style={{background:"radial-gradient(circle,rgba(167,139,250,0.35),transparent 70%)"}}/>
       <div className="relative">
         <div className="text-[#c4b5fd] text-[11px] font-semibold uppercase tracking-[0.18em] mb-2">ABAA Community</div>
@@ -6428,7 +6322,7 @@ function DirectoryPage(){
       <BgGlow/>
       <div className="relative z-10 max-w-2xl mx-auto px-5 pt-8 pb-16">
         <a href="/" className="text-white/45 text-xs font-semibold">‹ ABAA Community</a>
-        <h1 className="text-3xl font-bold leading-tight mt-3" style={{background:"linear-gradient(135deg,#7cb9e8,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Business Directory</h1>
+        <h1 className="text-2xl font-bold leading-tight mt-3" style={{color:"#fff",letterSpacing:"-0.02em"}}>Business Directory</h1>
         <p className="text-white/50 text-sm mt-1">Businesses run by ABAA members</p>
         <div className="mt-5"><SearchBar value={q} onChange={setQ} placeholder="Search by business, service, suburb…"/></div>
         {industries.length>1&&(
@@ -6555,6 +6449,9 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
   const [scanRefresh, setScanRefresh] = useState(0);
   const [autoSaved, setAutoSaved] = useState(false);
   const avatarInputRef = useRef();
+  // Which page of the Me tab is open (null = the menu). Booking emails open Bookings directly.
+  const [page, setPage] = useState(()=>{ try{ return new URLSearchParams(window.location.search).get("bookings")?"bookings":null; }catch(e){ return null; } });
+  useEffect(()=>{ try{ window.scrollTo({top:0}); }catch(e){} },[page]);
 
   useEffect(()=>{
     if(profile) setForm({name:profile.name||"",bio:profile.bio||"",experience:profile.experience||"",location:profile.location||"",skills:profile.skills||[],mobile:profile.mobile||"",role:profile.role||"",project_name:profile.project_name||"",project_pitch:profile.project_pitch||"",project_industry:profile.project_industry||"",linkedin_url:profile.linkedin_url||"",website_url:profile.website_url||"",whatsapp:profile.whatsapp||"",roles_needed:profile.roles_needed||[],business_name:profile.business_name||"",wechat:profile.wechat||"",headline:profile.headline||"",availability:profile.availability||"",project_stage:profile.project_stage||"",project_website:profile.project_website||"",team_size:profile.team_size||"",funding_status:profile.funding_status||"",brand_color:profile.brand_color||"#7c6fe0",cover_url:profile.cover_url||"",qr_logo_url:profile.qr_logo_url||"",links:(typeof profile.links==="object"&&profile.links)||{},businesses:Array.isArray(profile.businesses)?profile.businesses:(profile.businesses?JSON.parse(profile.businesses):[]),booking_enabled:!!profile.booking_enabled,booking_duration:profile.booking_duration||30,booking_hours:profile.booking_hours||null});
@@ -6626,9 +6523,44 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
     </div>
   );
 
+  const checksNow=profileChecks({...profile,...form});
+  const strengthPct=Math.round(checksNow.filter(c=>c[1]).length/checksNow.length*100);
+  const cardUrl=`${window.location.origin}${window.location.pathname}?card=${user.id}`;
+  const PAGES={
+    edit:"Edit profile", card:"Digital card", contacts:"Contacts", bookings:"Bookings & mentoring",
+    visibility:"Visibility", notifications:"Notifications", language:"Language", app:"Get the app",
+  };
+  const Row=({icon,title,sub,onClick,right,last})=>(
+    <button type="button" onClick={onClick} className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-white/5"
+      style={last?{}:{borderBottom:`1px solid ${BORDER}`}}>
+      <span className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-[#c4b5fd]" style={{background:"rgba(124,111,224,0.14)"}}><Ic n={icon} size={16}/></span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-white text-[15px] font-medium">{title}</span>
+        {sub&&<span className="block text-white/40 text-xs truncate mt-0.5">{sub}</span>}
+      </span>
+      {right}
+      <span className="text-white/25 text-lg leading-none">›</span>
+    </button>
+  );
+  const Group=({label,children})=>(
+    <div>
+      {label&&<div className="text-white/35 text-xs font-medium px-1 mb-2">{label}</div>}
+      <div className="rounded-2xl overflow-hidden" style={{background:CARD_BG,border:`1px solid ${BORDER}`}}>{children}</div>
+    </div>
+  );
+
   return (
     <motion.div initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-14}} transition={{duration:0.28}} className="space-y-5">
-      <h1 className="text-3xl font-bold" style={{background:"linear-gradient(135deg,#7cb9e8,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>My Profile</h1>
+      <AnimatePresence>
+        {showScanner&&(
+          <CardScanner key="cardscan" user={user} profile={profile} showToast={showToast}
+            onClose={()=>setShowScanner(false)}
+            onSaved={()=>setScanRefresh(k=>k+1)}/>
+        )}
+      </AnimatePresence>
+
+      {!page&&(<>
+      <h1 className="text-2xl font-bold" style={{color:"#fff",letterSpacing:"-0.02em"}}>Me</h1>
 
       {/* Profile card */}
       <Card className="p-5">
@@ -6637,7 +6569,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
             <Av name={form.name||profile?.name} url={profile?.avatar_url} color={color} size="xl" ring/>
             <button onClick={()=>avatarInputRef.current?.click()} disabled={uploadingAvatar}
               className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center text-white text-xs transition-all"
-              style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",border:"2px solid #0a0e1a",boxShadow:"0 2px 8px rgba(0,0,0,0.4)"}}>
+              style={{background:"#7c6fe0",border:"2px solid #0a0e1a",boxShadow:"0 2px 8px rgba(0,0,0,0.4)"}}>
               {uploadingAvatar?<svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>:"📷"}
             </button>
             <input ref={avatarInputRef} type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden"/>
@@ -6656,44 +6588,194 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
         </div>
       </Card>
 
-      {/* Admin access — moved here so the tab bar is identical for everyone */}
-      {isAdmin&&(
-        <button onClick={()=>onGoTab&&onGoTab("manage")}
-          className="abaa-lift w-full flex items-center gap-3 p-4 rounded-3xl text-left"
-          style={{background:"linear-gradient(135deg,rgba(245,158,11,0.14),rgba(245,158,11,0.04))",border:"1px solid rgba(245,158,11,0.3)"}}>
-          <span className="text-xl"><Ic e="⭐"/></span>
-          <div className="flex-1 min-w-0">
-            <div className="text-white font-bold text-sm">Admin Controls</div>
-            <div className="text-white/45 text-xs">Approve members, review reports, view as user</div>
-          </div>
-          <span className="text-white/30 text-xl">›</span>
-        </button>
+      {/* Quick actions */}
+      <div className="grid grid-cols-3 gap-2">
+        <button type="button" onClick={()=>{ window.location.href=cardUrl; }} className="abaa-gradient rounded-2xl py-3 text-white text-xs font-semibold flex flex-col items-center gap-1"><Ic n="qr" size={18}/>My card</button>
+        <button type="button" onClick={async()=>{ try{ if(navigator.share){ await navigator.share({title:"My ABAA card",url:cardUrl}); return; } }catch(e){ return; } navigator.clipboard?.writeText(cardUrl); showToast("Card link copied — share it anywhere ✓"); }}
+          className="rounded-2xl py-3 text-white/85 text-xs font-semibold flex flex-col items-center gap-1" style={{background:CARD_BG,border:`1px solid ${BORDER}`}}><Ic n="share" size={18}/>Share card</button>
+        <button type="button" onClick={()=>setShowScanner(true)} className="rounded-2xl py-3 text-white/85 text-xs font-semibold flex flex-col items-center gap-1" style={{background:CARD_BG,border:`1px solid ${BORDER}`}}><Ic n="camera" size={18}/>Scan card</button>
+      </div>
+
+      <Group label="My account">
+        <Row icon="edit" title="Edit profile" sub={strengthPct>=100?"Your profile is complete":`${strengthPct}% complete — finish it to get more matches`} onClick={()=>setPage("edit")}
+          right={strengthPct<100?<span className="text-[11px] font-semibold px-2 py-0.5 rounded-full mr-1" style={{background:"rgba(245,158,11,0.15)",color:"#fbbf24"}}>{strengthPct}%</span>:null}/>
+        <Row icon="card" title="Digital card" sub="QR code, colour, links, businesses" onClick={()=>setPage("card")}/>
+        <Row icon="users" title="Contacts" sub="Scan cards and see who you've met" onClick={()=>setPage("contacts")}/>
+        <Row icon="calendar" title="Bookings & mentoring" sub={form.booking_enabled?"Your booking page is on":"Let people book time with you"} onClick={()=>setPage("bookings")}/>
+        <Row icon="eye" title="Visibility" sub="What you're open to · public directory" onClick={()=>setPage("visibility")} last/>
+      </Group>
+
+      <Group label="Settings">
+        <Row icon="bell" title="Notifications" sub="Phone alerts and weekly email" onClick={()=>setPage("notifications")}/>
+        <Row icon="globe" title="Language" sub="English · 繁體中文" onClick={()=>setPage("language")}/>
+        <Row icon="download" title="Get the app" sub="Add ABAA to your home screen" onClick={()=>setPage("app")} last={!isAdmin}/>
+        {isAdmin&&<Row icon="star" title="Admin controls" sub="Approve members, reports, view as user" onClick={()=>onGoTab&&onGoTab("manage")} last/>}
+      </Group>
+
+      {/* Logout */}
+      <button onClick={()=>supabase.auth.signOut()}
+        className="w-full py-3.5 rounded-2xl text-sm font-semibold transition-all"
+        style={{border:"1px solid rgba(239,68,68,0.3)",color:"rgba(239,68,68,0.7)",background:"rgba(239,68,68,0.06)"}}>
+        Sign Out
+      </button>
+      </>)}
+
+      {page&&(
+        <div className="flex items-center gap-2 -mb-1">
+          <button type="button" onClick={()=>setPage(null)} className="w-9 h-9 -ml-1 rounded-full flex items-center justify-center text-white/80 text-2xl leading-none" aria-label="Back">‹</button>
+          <h1 className="text-xl font-bold text-white" style={{letterSpacing:"-0.02em"}}>{PAGES[page]}</h1>
+        </div>
       )}
 
+      {page==="edit"&&(<>
       <ProfileStrength profile={{...profile,...form}}/>
+      {/* Section tabs */}
+      <div className="flex gap-2">
+        {[["identity","Identity"],["project","Project"],["contact","Contact"]].map(([id,lb])=>(
+          <button key={id} onClick={()=>setSection(id)}
+            className="flex-1 py-3 rounded-2xl text-sm font-semibold transition-all"
+            style={section===id?{background:"#7c6fe0",color:"#fff",boxShadow:"0 4px 16px rgba(124,111,224,0.3)"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>
+            {lb}
+          </button>
+        ))}
+      </div>
 
-      <InstallAppCard/>
-
-      {/* What I'm open to — shown on my profile and used by the Match filter */}
-      <OpenToEditor user={user} profile={profile} setProfile={setProfile} showToast={showToast}/>
-      <DirectoryToggleCard user={user} profile={profile} setProfile={setProfile} showToast={showToast}/>
-
-      {/* Scan a business card */}
-      {user&&(
-        <button onClick={()=>setShowScanner(true)}
-          className="abaa-gradient w-full py-3.5 rounded-2xl text-white font-bold flex items-center justify-center gap-2">
-          <Ic e="📷"/> Scan a Business Card
-        </button>
-      )}
-      <AnimatePresence>
-        {showScanner&&(
-          <CardScanner key="cardscan" user={user} profile={profile} showToast={showToast}
-            onClose={()=>setShowScanner(false)}
-            onSaved={()=>setScanRefresh(k=>k+1)}/>
+      <AnimatePresence mode="wait">
+        {section==="identity"&&(
+          <motion.div key="id" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
+            <Card className="p-5 space-y-4">
+              {[["Full Name","name","text","Your name"],["Role / Title","role","text","CEO, CTO, Designer…"]].map(([lb,k,t,ph])=>(
+                <div key={k} className="space-y-1.5">
+                  <label className="text-white/40 text-xs font-medium uppercase tracking-wider">{lb}</label>
+                  <input type={t} value={form[k]} onChange={e=>setForm(f=>({...f,[k]:e.target.value}))} placeholder={ph}
+                    className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
+                    style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
+                </div>
+              ))}
+              {/* Location — Australian suburb (auto-fills state) */}
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Suburb (Australia)</label>
+                <SuburbAutocomplete value={form.location} onChange={(v)=>setForm(f=>({...f,location:v}))} showToast={showToast}/>
+                <p className="text-white/25 text-xs">Type your suburb and select — the state fills in automatically.</p>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Years Experience</label>
+                <input type="number" value={form.experience} onChange={e=>setForm(f=>({...f,experience:e.target.value}))} placeholder="5"
+                  className="w-full rounded-2xl px-4 py-3 text-white placeholder-white/25 focus:outline-none"
+                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Bio</label>
+                <textarea value={form.bio} onChange={e=>setForm(f=>({...f,bio:e.target.value}))} placeholder="What are you building and why?" rows={3}
+                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none resize-none"
+                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Skills (Enter to add)</label>
+                <div className="flex flex-wrap gap-2 mb-2">{form.skills.map((s,i)=>(
+                  <button key={i} onClick={()=>setForm(f=>({...f,skills:f.skills.filter((_,j)=>j!==i)}))}
+                    className="px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5"
+                    style={{background:"rgba(124,111,224,0.15)",color:"#a78bfa",border:"1px solid rgba(124,111,224,0.25)"}}>
+                    {s} <span className="opacity-50">×</span>
+                  </button>
+                ))}</div>
+                <input value={newSkill} onChange={e=>setNewSkill(e.target.value)} onKeyDown={addSkill} placeholder="e.g. React, Fundraising, AI/ML…"
+                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
+                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Headline / Tagline</label>
+                <input value={form.headline} onChange={e=>setForm(f=>({...f,headline:e.target.value}))} placeholder="One-line summary, e.g. 'Technical founder looking for a CMO'"
+                  className="w-full rounded-2xl px-4 py-3 text-white placeholder-white/25 focus:outline-none"
+                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Availability</label>
+                <div className="flex flex-wrap gap-2">{["Full-time","Part-time","Weekends","Advisory","Just exploring"].map(a=>(
+                  <button key={a} onClick={()=>setForm(f=>({...f,availability:a}))}
+                    className="px-3 py-1.5 rounded-2xl text-xs font-semibold transition-all"
+                    style={form.availability===a?{background:"#7c6fe0",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>
+                    {a}
+                  </button>
+                ))}</div>
+              </div>
+            </Card>
+          </motion.div>
+        )}
+        {section==="project"&&(
+          <motion.div key="proj" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
+            <MyProjects user={user} isAdmin={profile?.is_admin} showToast={showToast}/>
+            <ProjectJoinRequests user={user} showToast={showToast}/>
+          </motion.div>
+        )}
+        {section==="contact"&&(
+          <motion.div key="ct" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
+            <Card className="p-5 space-y-4">
+              <div className="flex items-center justify-between"><span className="text-white font-bold">Contact & Social</span><span className="text-white/30 text-xs px-2.5 py-1 rounded-full" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}><Ic e="🔒"/> Private details: mutual match only</span></div>
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Email (from Google)</label>
+                <input value={user?.email||""} disabled className="w-full rounded-2xl px-4 py-3 text-sm opacity-50 cursor-not-allowed" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.5)"}}/>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Mobile</label>
+                <input value={form.mobile} onChange={e=>setForm(f=>({...f,mobile:e.target.value}))} placeholder="+61 4XX XXX XXX"
+                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
+                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">WhatsApp (AU only — +61)</label>
+                <input value={form.whatsapp} onChange={e=>setForm(f=>({...f,whatsapp:e.target.value}))} placeholder="+61 4XX XXX XXX"
+                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
+                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
+                <p className="text-white/25 text-xs">Must start with +61. WhatsApp icon will appear on your profile when filled in.</p>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">LinkedIn URL</label>
+                <input value={form.linkedin_url} onChange={e=>setForm(f=>({...f,linkedin_url:e.target.value}))} placeholder="https://linkedin.com/in/yourname"
+                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
+                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Business Website</label>
+                <input value={form.website_url} onChange={e=>setForm(f=>({...f,website_url:e.target.value}))} placeholder="https://yourbusiness.com.au"
+                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
+                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Business Name</label>
+                <input value={form.business_name} onChange={e=>setForm(f=>({...f,business_name:e.target.value}))} placeholder="Your company name"
+                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
+                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">WeChat ID</label>
+                <input value={form.wechat} onChange={e=>setForm(f=>({...f,wechat:e.target.value}))} placeholder="your_wechat_id"
+                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
+                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
+                <p className="text-white/25 text-xs">Business Name, WeChat & the fields above are shared when you send your Contact Card in chat.</p>
+              </div>
+            </Card>
+          </motion.div>
         )}
       </AnimatePresence>
-      <ScannedContacts user={user} refreshKey={scanRefresh}/>
+      <div className="space-y-2">
+        <PrimaryBtn onClick={()=>save(false)} loading={saving} className="w-full">Save Profile</PrimaryBtn>
+        <div className="text-center text-white/35 text-xs">{autoSaved?"✓ Changes save automatically":"Changes save automatically as you edit"}</div>
+      </div>
+      {/* Social links display */}
+      {(profile?.linkedin_url||profile?.website_url||profile?.whatsapp)&&(
+        <Card className="p-4">
+          <div className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-3">Your Links</div>
+          <div className="flex flex-wrap gap-2">
+            {profile?.linkedin_url&&<a href={profile.linkedin_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-all" style={{background:"rgba(10,102,194,0.2)",color:"#60a5fa",border:"1px solid rgba(10,102,194,0.3)"}}><Ic e="🔗"/> LinkedIn</a>}
+            {profile?.website_url&&<a href={profile.website_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-all" style={{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}><Ic e="🌐"/> Website</a>}
+            {profile?.whatsapp&&<a href={`https://wa.me/${profile.whatsapp.replace(/[^0-9]/g,"")}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-all" style={{background:"rgba(37,211,102,0.15)",color:"#4ade80",border:"1px solid rgba(37,211,102,0.3)"}}><Ic e="💬"/> WhatsApp</a>}
+          </div>
+        </Card>
+      )}
+      </>)}
 
+      {page==="card"&&(<>
       {/* QR preview — scan-ready from the Profile tab */}
       {user&&(
         <div className="flex flex-col items-center">
@@ -6715,7 +6797,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
         window.location.href=`${window.location.origin}${window.location.pathname}?card=${user.id}`;
       }}
         className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl font-semibold text-white transition-all"
-        style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",boxShadow:"0 8px 24px rgba(124,111,224,0.35)"}}>
+        style={{background:"#7c6fe0",boxShadow:"0 8px 24px rgba(124,111,224,0.35)"}}>
         <Ic e="💳"/> My Digital Business Card
       </button>
       <button onClick={()=>{
@@ -6725,15 +6807,14 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
         className="w-full -mt-2 py-2 text-white/40 hover:text-white/70 text-xs transition-colors">
         <Ic e="🔗"/> Copy my card link
       </button>
-
       {/* Card brand color picker */}
       <Card className="p-4">
-        <div className="flex items-center justify-between">
-          <div>
+        <div>
+          <div className="mb-3">
             <div className="text-white font-semibold text-sm">Card colour</div>
             <div className="text-white/40 text-xs">Personalise your business card's look</div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5 flex-wrap">
             {["#7c6fe0","#0a66c2","#10b981","#ef4444","#f59e0b","#ec4899","#0f172a"].map(c=>(
               <button key={c} onClick={()=>setForm(f=>({...f,brand_color:c}))}
                 className="w-7 h-7 rounded-full transition-transform" style={{background:c,border:form.brand_color===c?"3px solid #fff":"2px solid rgba(255,255,255,0.2)",transform:form.brand_color===c?"scale(1.15)":"scale(1)"}}/>
@@ -6822,7 +6903,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
         <div className="flex items-center justify-between mb-1">
           <div className="text-white font-semibold text-sm">My Business</div>
           <button onClick={()=>setForm(f=>({...f,businesses:[...(f.businesses||[]),{name:"",website:"",services:"",address:"",logo_url:""}]}))}
-            className="text-xs font-semibold px-3 py-1.5 rounded-full text-white" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>+ Add business</button>
+            className="text-xs font-semibold px-3 py-1.5 rounded-full text-white" style={{background:"#7c6fe0"}}>+ Add business</button>
         </div>
         <div className="text-white/40 text-xs mb-3">These appear in a "My Business" section on your digital card.</div>
         {(form.businesses||[]).length===0&&<div className="text-white/30 text-xs text-center py-3">No businesses added yet</div>}
@@ -6858,7 +6939,22 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
           ))}
         </div>
       </Card>
+      </>)}
 
+      {page==="contacts"&&(<>
+      {/* Scan a business card */}
+      {user&&(
+        <button onClick={()=>setShowScanner(true)}
+          className="abaa-gradient w-full py-3.5 rounded-2xl text-white font-bold flex items-center justify-center gap-2">
+          <Ic e="📷"/> Scan a Business Card
+        </button>
+      )}
+      <ScannedContacts user={user} refreshKey={scanRefresh} defaultOpen/>
+      {/* Contacts captured from your card */}
+      <CardContacts user={user}/>
+      </>)}
+
+      {page==="bookings"&&(<>
       {/* Mentor office hours — uses the booking calendar below */}
       <MentorSettings user={user} profile={profile} setProfile={setProfile} showToast={showToast}
         bookingOn={!!form.booking_enabled}
@@ -6870,191 +6966,26 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
 
       {/* Upcoming bookings on me */}
       <MyBookings user={user} profile={profile} showToast={showToast}/>
+      </>)}
 
-      {/* Contacts captured from your card */}
-      <CardContacts user={user}/>
+      {page==="visibility"&&(<>
+      {/* What I'm open to — shown on my profile and used by the Match filter */}
+      <OpenToEditor user={user} profile={profile} setProfile={setProfile} showToast={showToast}/>
+      <DirectoryToggleCard user={user} profile={profile} setProfile={setProfile} showToast={showToast}/>
+      </>)}
 
-      {/* Profile completeness meter */}
-      {(()=>{
-        const checks=[
-          ["Photo",!!profile?.avatar_url],["Name",!!form.name],["Role",!!form.role],
-          ["Location",!!form.location],["Bio",!!form.bio],["Skills",(form.skills||[]).length>0],
-          ["Contact",!!form.mobile||!!form.whatsapp],["A project",false],
-        ];
-        const done=checks.filter(c=>c[1]).length;
-        const pct=Math.round((done/checks.length)*100);
-        const missing=checks.filter(c=>!c[1]).map(c=>c[0]);
-        if(pct>=100) return null;
-        return (
-          <Card className="p-4">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-white font-semibold text-sm">Profile {pct}% complete</span>
-              <span className="text-white/35 text-xs">{done}/{checks.length}</span>
-            </div>
-            <div className="h-2 rounded-full mb-3" style={{background:"rgba(255,255,255,0.07)"}}>
-              <motion.div className="h-full rounded-full" style={{background:"linear-gradient(90deg,#7c6fe0,#a78bfa)",width:`${pct}%`}} animate={{width:`${pct}%`}}/>
-            </div>
-            {missing.length>0&&<p className="text-white/45 text-xs">A complete profile ranks higher in Match and gets more responses. Still to add: <span className="text-purple-300">{missing.join(", ")}</span></p>}
-          </Card>
-        );
-      })()}
-
-      {/* Section tabs */}
-      <div className="flex gap-2">
-        {[["identity","Identity"],["project","Project"],["contact","Contact"]].map(([id,lb])=>(
-          <button key={id} onClick={()=>setSection(id)}
-            className="flex-1 py-3 rounded-2xl text-sm font-semibold transition-all"
-            style={section===id?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff",boxShadow:"0 4px 16px rgba(124,111,224,0.3)"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>
-            {lb}
-          </button>
-        ))}
-      </div>
-
-      <AnimatePresence mode="wait">
-        {section==="identity"&&(
-          <motion.div key="id" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
-            <Card className="p-5 space-y-4">
-              {[["Full Name","name","text","Your name"],["Role / Title","role","text","CEO, CTO, Designer…"]].map(([lb,k,t,ph])=>(
-                <div key={k} className="space-y-1.5">
-                  <label className="text-white/40 text-xs font-medium uppercase tracking-wider">{lb}</label>
-                  <input type={t} value={form[k]} onChange={e=>setForm(f=>({...f,[k]:e.target.value}))} placeholder={ph}
-                    className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
-                    style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
-                </div>
-              ))}
-              {/* Location — Australian suburb (auto-fills state) */}
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Suburb (Australia)</label>
-                <SuburbAutocomplete value={form.location} onChange={(v)=>setForm(f=>({...f,location:v}))} showToast={showToast}/>
-                <p className="text-white/25 text-xs">Type your suburb and select — the state fills in automatically.</p>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Years Experience</label>
-                <input type="number" value={form.experience} onChange={e=>setForm(f=>({...f,experience:e.target.value}))} placeholder="5"
-                  className="w-full rounded-2xl px-4 py-3 text-white placeholder-white/25 focus:outline-none"
-                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Bio</label>
-                <textarea value={form.bio} onChange={e=>setForm(f=>({...f,bio:e.target.value}))} placeholder="What are you building and why?" rows={3}
-                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none resize-none"
-                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Skills (Enter to add)</label>
-                <div className="flex flex-wrap gap-2 mb-2">{form.skills.map((s,i)=>(
-                  <button key={i} onClick={()=>setForm(f=>({...f,skills:f.skills.filter((_,j)=>j!==i)}))}
-                    className="px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5"
-                    style={{background:"rgba(124,111,224,0.15)",color:"#a78bfa",border:"1px solid rgba(124,111,224,0.25)"}}>
-                    {s} <span className="opacity-50">×</span>
-                  </button>
-                ))}</div>
-                <input value={newSkill} onChange={e=>setNewSkill(e.target.value)} onKeyDown={addSkill} placeholder="e.g. React, Fundraising, AI/ML…"
-                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
-                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Headline / Tagline</label>
-                <input value={form.headline} onChange={e=>setForm(f=>({...f,headline:e.target.value}))} placeholder="One-line summary, e.g. 'Technical founder looking for a CMO'"
-                  className="w-full rounded-2xl px-4 py-3 text-white placeholder-white/25 focus:outline-none"
-                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Availability</label>
-                <div className="flex flex-wrap gap-2">{["Full-time","Part-time","Weekends","Advisory","Just exploring"].map(a=>(
-                  <button key={a} onClick={()=>setForm(f=>({...f,availability:a}))}
-                    className="px-3 py-1.5 rounded-2xl text-xs font-semibold transition-all"
-                    style={form.availability===a?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>
-                    {a}
-                  </button>
-                ))}</div>
-              </div>
-            </Card>
-          </motion.div>
-        )}
-        {section==="project"&&(
-          <motion.div key="proj" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
-            <MyProjects user={user} isAdmin={profile?.is_admin} showToast={showToast}/>
-            <ProjectJoinRequests user={user} showToast={showToast}/>
-          </motion.div>
-        )}
-        {section==="contact"&&(
-          <motion.div key="ct" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
-            <Card className="p-5 space-y-4">
-              <div className="flex items-center justify-between"><span className="text-white font-bold">Contact & Social</span><span className="text-white/30 text-xs px-2.5 py-1 rounded-full" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}><Ic e="🔒"/> Private details: mutual match only</span></div>
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Email (from Google)</label>
-                <input value={user?.email||""} disabled className="w-full rounded-2xl px-4 py-3 text-sm opacity-50 cursor-not-allowed" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.5)"}}/>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Mobile</label>
-                <input value={form.mobile} onChange={e=>setForm(f=>({...f,mobile:e.target.value}))} placeholder="+61 4XX XXX XXX"
-                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
-                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">WhatsApp (AU only — +61)</label>
-                <input value={form.whatsapp} onChange={e=>setForm(f=>({...f,whatsapp:e.target.value}))} placeholder="+61 4XX XXX XXX"
-                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
-                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
-                <p className="text-white/25 text-xs">Must start with +61. WhatsApp icon will appear on your profile when filled in.</p>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">LinkedIn URL</label>
-                <input value={form.linkedin_url} onChange={e=>setForm(f=>({...f,linkedin_url:e.target.value}))} placeholder="https://linkedin.com/in/yourname"
-                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
-                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Business Website</label>
-                <input value={form.website_url} onChange={e=>setForm(f=>({...f,website_url:e.target.value}))} placeholder="https://yourbusiness.com.au"
-                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
-                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">Business Name</label>
-                <input value={form.business_name} onChange={e=>setForm(f=>({...f,business_name:e.target.value}))} placeholder="Your company name"
-                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
-                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">WeChat ID</label>
-                <input value={form.wechat} onChange={e=>setForm(f=>({...f,wechat:e.target.value}))} placeholder="your_wechat_id"
-                  className="w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-white/25 focus:outline-none"
-                  style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`}}/>
-                <p className="text-white/25 text-xs">Business Name, WeChat & the fields above are shared when you send your Contact Card in chat.</p>
-              </div>
-            </Card>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="space-y-2">
-        <PrimaryBtn onClick={()=>save(false)} loading={saving} className="w-full">Save Profile</PrimaryBtn>
-        <div className="text-center text-white/35 text-xs">{autoSaved?"✓ Changes save automatically":"Changes save automatically as you edit"}</div>
-      </div>
-
-      {/* Social links display */}
-      {(profile?.linkedin_url||profile?.website_url||profile?.whatsapp)&&(
-        <Card className="p-4">
-          <div className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-3">Your Links</div>
-          <div className="flex flex-wrap gap-2">
-            {profile?.linkedin_url&&<a href={profile.linkedin_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-all" style={{background:"rgba(10,102,194,0.2)",color:"#60a5fa",border:"1px solid rgba(10,102,194,0.3)"}}><Ic e="🔗"/> LinkedIn</a>}
-            {profile?.website_url&&<a href={profile.website_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-all" style={{background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.6)",border:`1px solid ${BORDER}`}}><Ic e="🌐"/> Website</a>}
-            {profile?.whatsapp&&<a href={`https://wa.me/${profile.whatsapp.replace(/[^0-9]/g,"")}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-all" style={{background:"rgba(37,211,102,0.15)",color:"#4ade80",border:"1px solid rgba(37,211,102,0.3)"}}><Ic e="💬"/> WhatsApp</a>}
-          </div>
-        </Card>
-      )}
-
+      {page==="notifications"&&(<>
       <NotificationsCard user={user} profile={profile} setProfile={setProfile} showToast={showToast}/>
-      <LanguageCard user={user}/>
+      </>)}
 
-      {/* Logout */}
-      <button onClick={()=>supabase.auth.signOut()}
-        className="w-full py-3.5 rounded-2xl text-sm font-semibold transition-all"
-        style={{border:"1px solid rgba(239,68,68,0.3)",color:"rgba(239,68,68,0.7)",background:"rgba(239,68,68,0.06)"}}>
-        Sign Out
-      </button>
+      {page==="language"&&(<>
+      <LanguageCard user={user}/>
+      </>)}
+
+      {page==="app"&&(<>
+      <InstallAppCard/>
+        <div className="text-white/40 text-xs px-1 leading-relaxed">Once added, ABAA opens full-screen like a normal app, and you can turn on phone alerts.</div>
+      </>)}
     </motion.div>
   );
 }
@@ -7086,11 +7017,11 @@ function ManageTab({ showToast, onViewAs, onBack }) {
         {onBack&&(
           <button onClick={onBack} className="text-purple-300 text-xs font-semibold mb-2">← Back to Profile</button>
         )}
-        <h1 className="text-3xl font-bold" style={{background:"linear-gradient(135deg,#7cb9e8,#a78bfa)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Manage Users</h1>
+        <h1 className="text-2xl font-bold" style={{color:"#fff",letterSpacing:"-0.02em"}}>Manage Users</h1>
         <p className="text-white/45 text-sm mt-1">Approve accounts and manage access</p>
       </div>
       <div className="grid grid-cols-3 gap-3">{[["All",users.length],["Pending",users.filter(u=>!u.is_approved).length],["Active",users.filter(u=>u.is_approved).length]].map(([l,c])=>(<Card key={l} className="p-4 text-center"><div className="text-2xl font-bold text-white">{c}</div><div className="text-white/35 text-xs mt-0.5">{l}</div></Card>))}</div>
-      <div className="flex gap-2">{["all","pending","approved"].map(f=>(<button key={f} onClick={()=>setFilter(f)} className="flex-1 py-3 rounded-2xl text-sm font-semibold capitalize transition-all" style={filter===f?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>{f}</button>))}</div>
+      <div className="flex gap-2">{["all","pending","approved"].map(f=>(<button key={f} onClick={()=>setFilter(f)} className="flex-1 py-3 rounded-2xl text-sm font-semibold capitalize transition-all" style={filter===f?{background:"#7c6fe0",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>{f}</button>))}</div>
       {loading&&<div className="text-center text-white/30 py-10 text-sm">Loading…</div>}
       <div className="space-y-3">{filtered.map((u,i)=>{const c=pal(u.id);return(
         <motion.div key={u.id} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{delay:i*0.03}}>
@@ -7213,9 +7144,9 @@ function OnboardingModal({ user, onComplete }) {
     <motion.div initial={{opacity:0}} animate={{opacity:1}} className="fixed inset-0 !m-0 z-[60] flex items-end md:items-center justify-center bg-black/80 p-0 md:p-4">
       <motion.div initial={{y:60}} animate={{y:0}} className="w-full max-w-lg overflow-y-auto rounded-t-3xl md:rounded-3xl" style={{maxHeight:"92vh",background:"#0f1320",border:`1px solid ${BORDER}`}}>
         {/* Header */}
-        <div className="p-6 pb-4" style={{background:"linear-gradient(135deg,rgba(124,111,224,0.25),rgba(167,139,250,0.12))"}}>
+        <div className="p-6 pb-4" style={{background:"rgba(124,111,224,0.10)"}}>
           <div className="text-3xl mb-2"><Ic e="👋"/></div>
-          <h2 className="text-2xl font-bold text-white">Welcome to CoFounder AI!</h2>
+          <h2 className="text-2xl font-bold text-white">Welcome to ABAA Community!</h2>
           <p className="text-white/55 text-sm mt-1">Let's set up your profile so others can find you. Step {step} of 3.</p>
           {/* Progress */}
           <div className="flex gap-1.5 mt-4">
@@ -7241,7 +7172,7 @@ function OnboardingModal({ user, onComplete }) {
                     </div>
                     <button onClick={()=>avatarInputRef.current?.click()} disabled={uploadingAvatar}
                       className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full flex items-center justify-center text-white text-sm"
-                      style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",border:"2px solid #0f1320"}}>
+                      style={{background:"#7c6fe0",border:"2px solid #0f1320"}}>
                       {uploadingAvatar?<svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>:"+"}
                     </button>
                     <input ref={avatarInputRef} type="file" accept="image/*" onChange={handleAvatar} className="hidden"/>
@@ -7293,7 +7224,7 @@ function OnboardingModal({ user, onComplete }) {
                   <div className="flex flex-wrap gap-2">{INDUSTRIES.map(ind=>(
                     <button key={ind} onClick={()=>setData(d=>({...d,project_industry:ind}))}
                       className="px-3 py-1.5 rounded-2xl text-xs font-semibold transition-all"
-                      style={data.project_industry===ind?{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>{ind}</button>
+                      style={data.project_industry===ind?{background:"#7c6fe0",color:"#fff"}:{background:CARD_BG,border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.45)"}}>{ind}</button>
                   ))}</div>
                 </div>
               </motion.div>
@@ -7480,7 +7411,7 @@ function BookingModal({ host, onClose }) {
                     className="w-full rounded-2xl px-4 py-3 text-white placeholder-white/30 focus:outline-none resize-none mb-3" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
                   {err&&<div className="text-red-400 text-xs mb-2">{err}</div>}
                   <button onClick={confirm} disabled={saving}
-                    className="w-full py-3.5 rounded-2xl text-white font-bold flex items-center justify-center gap-2" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",opacity:saving?0.6:1}}>
+                    className="w-full py-3.5 rounded-2xl text-white font-bold flex items-center justify-center gap-2" style={{background:"#7c6fe0",opacity:saving?0.6:1}}>
                     <span style={{background:"#fff",borderRadius:"3px",padding:"2px 5px",color:"#444",fontSize:"12px",fontWeight:"bold"}}>G</span>
                     {saving?"…":"Sign in with Google to book"}
                   </button>
@@ -7491,7 +7422,7 @@ function BookingModal({ host, onClose }) {
                     className="w-full rounded-2xl px-4 py-3 text-white placeholder-white/30 focus:outline-none resize-none" style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${BORDER}`,fontSize:"16px"}}/>
                   {err&&<div className="text-red-400 text-xs">{err}</div>}
                   <button onClick={confirm} disabled={saving}
-                    className="w-full py-3.5 rounded-2xl text-white font-bold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",opacity:saving?0.6:1}}>
+                    className="w-full py-3.5 rounded-2xl text-white font-bold" style={{background:"#7c6fe0",opacity:saving?0.6:1}}>
                     {saving?"Sending request…":"Request this meeting"}
                   </button>
                 </>
@@ -7506,7 +7437,7 @@ function BookingModal({ host, onClose }) {
               <div className="text-white/60 text-sm mb-1">{fmtDateNice(selSlot)} · {fmtTime12(`${selSlot.getHours()}:${String(selSlot.getMinutes()).padStart(2,"0")}`)}</div>
               <div className="text-white/40 text-xs mb-6">{host.name} will confirm your meeting. You'll get an email with the video call link once it's accepted.</div>
               {me&&<div className="text-left mb-5"><GoogleCalendarCard user={me} showToast={()=>{}} compact/></div>}
-              <button onClick={onClose} className="px-8 py-3 rounded-2xl text-white font-semibold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>Done</button>
+              <button onClick={onClose} className="px-8 py-3 rounded-2xl text-white font-semibold" style={{background:"#7c6fe0"}}>Done</button>
             </div>
           )}
         </div>
@@ -7611,7 +7542,7 @@ function BusinessCardPage({ userId }) {
     <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center" style={{background:BG}}>
       <div className="text-white/60 text-lg font-semibold mb-2">Card not found</div>
       <div className="text-white/35 text-sm mb-6">This digital business card doesn't exist or was removed.</div>
-      <a href={window.location.origin} className="px-5 py-3 rounded-2xl text-white font-semibold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>Create your own free card</a>
+      <a href={window.location.origin} className="px-5 py-3 rounded-2xl text-white font-semibold" style={{background:"#7c6fe0"}}>Create your own free card</a>
     </div>
   );
 
@@ -7756,7 +7687,7 @@ function BusinessCardPage({ userId }) {
         {/* Create your own CTA */}
         <motion.div initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.3}} className="mt-6 text-center">
           <div className="text-white/50 text-sm mb-3">Want a free digital business card like this?</div>
-          <a href={window.location.origin} className="inline-block px-6 py-3.5 rounded-2xl text-white font-bold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",boxShadow:"0 8px 24px rgba(124,111,224,0.4)"}}>
+          <a href={window.location.origin} className="inline-block px-6 py-3.5 rounded-2xl text-white font-bold" style={{background:"#7c6fe0",boxShadow:"0 8px 24px rgba(124,111,224,0.4)"}}>
             <Ic e="✨"/> Create Your Own — Free
           </a>
           <div className="text-white/30 text-xs mt-3">Join our founder community to create yours</div>
@@ -7836,7 +7767,7 @@ function PublicEventPage({ eventId }){
       <div className="text-5xl mb-4"><Ic e="🔍"/></div>
       <div className="text-white font-bold text-xl mb-2">Event not found</div>
       <div className="text-white/40 text-sm mb-6">This event may have been removed or the link is incorrect.</div>
-      <a href={window.location.origin} className="px-6 py-3 rounded-2xl text-white font-semibold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>Explore ABAA Events</a>
+      <a href={window.location.origin} className="px-6 py-3 rounded-2xl text-white font-semibold" style={{background:"#7c6fe0"}}>Explore ABAA Events</a>
     </div>
   );
 
@@ -7936,7 +7867,7 @@ function PublicEventPage({ eventId }){
                 {copied?"✓ Link copied!":"🔗 Share Event"}
               </button>
               {!past&&(
-                <a href={window.location.origin} className="block w-full text-center py-3.5 rounded-2xl text-white font-bold" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)",boxShadow:"0 8px 24px rgba(124,111,224,0.4)"}}>
+                <a href={window.location.origin} className="block w-full text-center py-3.5 rounded-2xl text-white font-bold" style={{background:"#7c6fe0",boxShadow:"0 8px 24px rgba(124,111,224,0.4)"}}>
                   <Ic e="✨"/> Sign in to Register
                 </a>
               )}
@@ -8222,13 +8153,13 @@ export default function App() {
     { id:"events",  label:"Events",  icon:(active)=>(
       <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={active?2.5:2}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
     )},
-    { id:"matching", label:"Match",  icon:(active)=>(
+    { id:"matching", label:"Network",  icon:(active)=>(
       <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={active?2.5:2}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
     )},
     { id:"community", label:"Community", icon:(active)=>(
       <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={active?2.5:2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" strokeWidth={3}/></svg>
     ), auth:true},
-    { id:"profile", label:"Profile", icon:(active)=>(
+    { id:"profile", label:"Me", icon:(active)=>(
       <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={active?2.5:2}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
     ), auth:true},
   ];
@@ -8254,8 +8185,8 @@ export default function App() {
       {/* Desktop Header */}
       <header className="hidden md:flex items-center justify-between px-8 py-4 sticky top-0 z-20" style={{background:"rgba(10,14,26,0.85)",backdropFilter:"blur(20px)",borderBottom:`1px solid ${BORDER}`}}>
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl flex items-center justify-center text-white font-bold text-sm" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>C</div>
-          <span className="text-white font-bold">CoFounder AI</span>
+          <div className="w-8 h-8 rounded-xl flex items-center justify-center text-white font-bold text-sm" style={{background:"#7c6fe0"}}>C</div>
+          <span className="text-white font-bold">ABAA Community</span>
           <button onClick={()=>setShowSearch(true)} className="ml-3 w-9 h-9 rounded-xl flex items-center justify-center transition-colors"
             style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}} title="Search everything">
             <span className="text-sm"><Ic e="🔍"/></span>
@@ -8276,7 +8207,7 @@ export default function App() {
           {NAV.map(n=>{const active=(tab==="projects"?"community":tab)===n.id;return(
             <button key={n.id} onClick={()=>goTab(n.id,n.auth)}
               className="flex items-center gap-2 px-4 py-2 rounded-2xl text-sm font-semibold transition-all"
-              style={active?{background:"linear-gradient(135deg,rgba(124,111,224,0.2),rgba(167,139,250,0.12))",color:"#a78bfa",border:"1px solid rgba(124,111,224,0.35)"}:{color:"rgba(255,255,255,0.45)",border:"1px solid transparent"}}>
+              style={active?{background:"rgba(124,111,224,0.10)",color:"#a78bfa",border:"1px solid rgba(124,111,224,0.35)"}:{color:"rgba(255,255,255,0.45)",border:"1px solid transparent"}}>
               <span style={{color:active?"#a78bfa":"rgba(255,255,255,0.35)"}}>{n.icon(active)}</span>{n.label}
               {badgeFor(n.id)>0&&<span className="min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-[10px] font-bold text-white" style={{background:"#ef4444"}}>{badgeFor(n.id)>9?"9+":badgeFor(n.id)}</span>}
             </button>
@@ -8299,7 +8230,7 @@ export default function App() {
 
       {/* VIEW AS banner */}
       {viewAs&&(
-        <div className="sticky top-0 z-40 flex items-center justify-between gap-3 px-5 py-3" style={{background:"linear-gradient(135deg,#7c6fe0,#a78bfa)"}}>
+        <div className="sticky top-0 z-40 flex items-center justify-between gap-3 px-5 py-3" style={{background:"#7c6fe0"}}>
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-white text-lg"><Ic e="👁"/></span>
             <div className="min-w-0">
@@ -8315,7 +8246,6 @@ export default function App() {
 
       {/* Content */}
       <main className="relative z-10 max-w-lg mx-auto px-5 pt-6 pb-32 md:pb-12 md:pt-8">
-        {user&&tab==="events"&&<InstallNudge/>}
         <AnimatePresence mode="wait">
           {needsAuth?(
             <motion.div key="gate" initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} className="text-center py-16">
