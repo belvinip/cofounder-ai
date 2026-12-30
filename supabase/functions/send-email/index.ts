@@ -28,7 +28,7 @@ let ZH = false; // set per request: recipient prefers Traditional Chinese
 const T = (en: string, zh: string) => (ZH ? zh : en);
 
 function wrap(title: string, body: string, cta?: { label: string; url: string }, unsub?: string) {
-  return `<!DOCTYPE html><html><body style="margin:0;background:#0a0e1a;font-family:-apple-system,Segoe UI,Roboto,'PingFang HK','Microsoft JhengHei',sans-serif;">
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#0a0e1a;font-family:-apple-system,Segoe UI,Roboto,'PingFang HK','Microsoft JhengHei',sans-serif;">
     <div style="max-width:480px;margin:0 auto;padding:32px 24px;">
       <div style="background:#14182a;border:1px solid #232a42;border-radius:20px;padding:32px;">
         <div style="font-size:22px;font-weight:700;background:linear-gradient(135deg,#7cb9e8,#a78bfa);-webkit-background-clip:text;background-clip:text;color:#a78bfa;margin-bottom:8px;">ABAA Community</div>
@@ -132,6 +132,58 @@ function cardExchangeEmail(d: any): string {
 
   <tr><td style="padding:22px 8px 0 8px;font-size:12px;color:#8a8fa3;line-height:1.6;text-align:center;">
     You received this one-off email because ${name} scanned your business card in ABAA Community. Reply to this email to reach them directly.
+    ${unsubUrl ? `<br><a href="${unsubUrl}" style="color:#8a8fa3;">Don't email me again</a>` : ""}
+  </td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+// ── Referral intro to the customer: same light layout as the card-exchange email ──
+function referralIntroEmail(d: any): string {
+  const ref = clean(d.referrerName) || "An ABAA member";
+  const name = clean(d.receiverName) || "a trusted local business";
+  const nm1 = name.split(" ")[0];
+  const first = clean(String(d.customerName || "").split(/\s+/)[0]) || "there";
+  const role = [clean(d.receiverRole), clean(d.receiverCompany)].filter(Boolean).join(" &middot; ");
+  const photo = safeUrl(d.receiverPhoto);
+  const initials = esc(String(d.receiverName || "A").trim().split(/\s+/).map((w: string) => w[0] || "").join("").slice(0, 2).toUpperCase());
+  const email = clean(d.receiverEmail); const mob = clean(d.receiverMobile); const mobDigits = String(d.receiverMobile || "").replace(/[^\d+]/g, "");
+  const cardUrl = safeUrl(d.cardUrl) || APP_URL; const joinUrl = safeUrl(d.joinUrl) || APP_URL; const unsubUrl = safeUrl(d.unsubUrl);
+  const service = clean(d.service); const desc = esc(String(d.serviceDescription || "").trim().slice(0, 500)); const needs = esc(String(d.needs || "").trim().slice(0, 300));
+  const row = (label: string, value: string, href = "") => value ? `<tr><td style="padding:6px 0;color:#8a8fa3;font-size:12px;width:80px;text-transform:uppercase;letter-spacing:.06em;">${label}</td><td style="padding:6px 0;font-size:14px;color:#1c1f2b;">${href ? `<a href="${href}" style="color:#5b4fd6;text-decoration:none;">${value}</a>` : value}</td></tr>` : "";
+  const btn = (label: string, url: string, primary = true) => `<a href="${url}" style="display:block;text-align:center;padding:14px 20px;border-radius:12px;font-size:15px;font-weight:600;text-decoration:none;${primary ? "background:#5b4fd6;color:#ffffff;" : "background:#ffffff;color:#5b4fd6;border:1px solid #d9d4fb;"}">${label}</a>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;padding:0;background:#f3f2f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<div style="display:none;max-height:0;overflow:hidden;">${ref} thought ${name} could help you${service ? ` with ${service}` : ""}.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f2f8;"><tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+  <tr><td style="padding:0 4px 18px 4px;font-size:13px;font-weight:700;letter-spacing:.14em;color:#5b4fd6;text-transform:uppercase;">ABAA Community</td></tr>
+  <tr><td style="background:#ffffff;border-radius:20px;padding:32px 28px;">
+    <div style="font-size:22px;font-weight:700;color:#1c1f2b;line-height:1.3;">Hi ${first}, meet ${nm1}</div>
+    <div style="font-size:15px;color:#4a4f63;line-height:1.6;margin-top:10px;">${ref} thought ${name} could help you${service ? ` with <strong>${service}</strong>` : ""}, and passed on your details with your OK. ${nm1} will be in touch soon — or you can reach out directly.</div>
+    ${needs ? `<div style="font-size:14px;color:#6b7086;line-height:1.5;margin-top:12px;font-style:italic;">What you're looking for: &ldquo;${needs}&rdquo;</div>` : ""}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:22px;border:1px solid #ebe9f5;border-radius:16px;">
+      <tr><td style="padding:20px 20px 4px 20px;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="vertical-align:middle;padding-right:14px;">${photo ? `<img src="${photo}" width="56" height="56" alt="" style="display:block;width:56px;height:56px;border-radius:28px;object-fit:cover;">` : `<div style="width:56px;height:56px;border-radius:28px;background:#5b4fd6;color:#fff;font-size:19px;font-weight:700;line-height:56px;text-align:center;">${initials}</div>`}</td>
+          <td style="vertical-align:middle;"><div style="font-size:17px;font-weight:700;color:#1c1f2b;">${name}</div>${role ? `<div style="font-size:13px;color:#6b7086;margin-top:2px;">${role}</div>` : ""}</td>
+        </tr></table>
+        ${service ? `<div style="margin-top:14px;font-size:14px;color:#1c1f2b;font-weight:600;">${service}</div>` : ""}
+        ${desc ? `<div style="margin-top:4px;font-size:14px;color:#4a4f63;line-height:1.5;">${desc}</div>` : ""}
+      </td></tr>
+      <tr><td style="padding:8px 20px 16px 20px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #f0eef8;">
+        ${row("Email", email, email ? `mailto:${email}` : "")}${row("Phone", mob, mobDigits ? `tel:${esc(mobDigits)}` : "")}
+      </table></td></tr>
+    </table>
+    <div style="margin-top:20px;">${btn(`View ${nm1}'s profile &amp; card`, cardUrl)}</div>
+  </td></tr>
+  <tr><td style="height:16px;"></td></tr>
+  <tr><td style="background:#1b1640;border-radius:20px 20px 0 0;padding:26px 28px 6px 28px;">
+    <div style="font-size:12px;font-weight:700;letter-spacing:.14em;color:#b9aefc;text-transform:uppercase;">How ABAA works</div>
+    <div style="font-size:14px;color:#cfc9f2;line-height:1.6;margin-top:8px;">ABAA Community is a free network for business owners across Australia, run by the Asian Business Association Australia. Members meet at events, connect, and refer trusted businesses to each other — which is how you were introduced today.</div>
+  </td></tr>
+  <tr><td style="background:#1b1640;border-radius:0 0 20px 20px;padding:16px 28px 26px 28px;">${btn("Join free &mdash; takes 1 minute", joinUrl, false)}</td></tr>
+  <tr><td style="padding:22px 8px 0 8px;font-size:12px;color:#8a8fa3;line-height:1.6;text-align:center;">
+    You received this one-off email because ${ref} referred you to ${name} through ABAA Community. Reply to reach ${nm1} directly.
     ${unsubUrl ? `<br><a href="${unsubUrl}" style="color:#8a8fa3;">Don't email me again</a>` : ""}
   </td></tr>
 </table></td></tr></table></body></html>`;
@@ -265,6 +317,28 @@ function buildEmail(type: string, data: any): { subject: string; html: string } 
       // Sent to non-members (no language preference) — always English
       return { subject: `${clean(data.fromName) || "An ABAA member"} shared their contact details with you`,
         html: cardExchangeEmail(data) };
+    case "referral_new":
+      return { subject: T(`New referral from ${clean(data.fromName) || "a member"} 🤝`, `${clean(data.fromName) || "一位會員"} 轉介了新客戶 🤝`),
+        html: wrap(T("You've been referred a customer", "你獲轉介了一位客戶"),
+          T(`<strong>${clean(data.fromName) || "A member"}</strong> referred <strong>${clean(data.customerName)}</strong>${data.customerCompany ? ` (${clean(data.customerCompany)})` : ""} to you for <strong>${clean(data.service) || "your services"}</strong>.${data.needs ? `<br><br><em>"${esc(String(data.needs).slice(0, 400))}"</em>` : ""}<br><br>Agreed fee: ${clean(data.feeText)}. Open Referrals in the app to see their contact details and track the deal.`,
+            `<strong>${clean(data.fromName) || "一位會員"}</strong> 將 <strong>${clean(data.customerName)}</strong>${data.customerCompany ? `（${clean(data.customerCompany)}）` : ""} 轉介給你，服務：<strong>${clean(data.service) || "你的服務"}</strong>。${data.needs ? `<br><br><em>「${esc(String(data.needs).slice(0, 400))}」</em>` : ""}<br><br>協定費用：${clean(data.feeText)}。請在應用程式的「轉介」查看客戶聯絡資料並跟進。`),
+          cta(T("Open referral", "查看轉介"), "?referrals=1")) };
+    case "referral_update": {
+      const st = String(data.stage || "");
+      const line = st === "fee_paid" ? T(`marked the referral fee${data.feeAmount ? ` of <strong>${clean(data.feeAmount)}</strong>` : ""} as <strong>paid</strong>. Please confirm once you've received it.`, `已將轉介費${data.feeAmount ? ` <strong>${clean(data.feeAmount)}</strong>` : ""} 標記為<strong>已付款</strong>。收到後請確認。`)
+        : st === "fee_received" ? T("confirmed the referral fee was <strong>received</strong>. Deal complete — thank you!", "已確認<strong>收到</strong>轉介費。交易完成，謝謝！")
+        : st === "lost" ? T(`marked this referral as <strong>lost</strong>${data.lostReason ? `: "${clean(data.lostReason)}"` : "."}`, `已將此轉介標記為<strong>未成交</strong>${data.lostReason ? `：「${clean(data.lostReason)}」` : "。"}`)
+        : st === "won" ? T(`marked it as <strong>won</strong> 🎉${data.feeAmount ? ` Your referral fee: <strong>${clean(data.feeAmount)}</strong>.` : ""}`, `已標記為<strong>成交</strong> 🎉${data.feeAmount ? ` 你的轉介費：<strong>${clean(data.feeAmount)}</strong>。` : ""}`)
+        : T(`moved it to <strong>${clean(data.stageLabel)}</strong>.`, `已更新為<strong>${clean(data.stageLabel)}</strong>。`);
+      return { subject: T(`Referral update: ${clean(data.customerName)} — ${clean(data.stageLabel)}`, `轉介更新：${clean(data.customerName)} — ${clean(data.stageLabel)}`),
+        html: wrap(T("Referral update", "轉介更新"),
+          T(`<strong>${clean(data.byName) || "A member"}</strong> updated the referral for <strong>${clean(data.customerName)}</strong> (${clean(data.service)}) and `, `<strong>${clean(data.byName) || "一位會員"}</strong> 更新了 <strong>${clean(data.customerName)}</strong>（${clean(data.service)}）的轉介，並`) + line,
+          cta(T("View referral", "查看轉介"), "?referrals=1")) };
+    }
+    case "referral_intro":
+      // Sent to the referred customer (not a member) — English
+      return { subject: `${clean(data.referrerName) || "An ABAA member"} introduced you to ${clean(data.receiverName) || "a trusted business"}`,
+        html: referralIntroEmail(data) };
     case "booking_request":
       return { subject: T(`📅 Meeting request from ${data.guestName || "someone"} — ${data.when || ""}`, `📅 ${data.guestName || "有人"} 想與你會面 — ${data.when || ""}`),
         html: wrap(T("You have a new meeting request", "你有新的會議邀請"),
@@ -329,6 +403,8 @@ function pushFor(type: string, data: any): { title: string; body: string; url?: 
     case "event_approved": return { title: T("You're confirmed 🎟️", "已確認出席 🎟️"), body: `${data.title || ""}${data.when ? ` · ${data.when}` : ""}` };
     case "waitlist_promoted": return { title: T("A spot opened up 🎉", "有名額了 🎉"), body: data.title || "" };
     case "event_announcement": return { title: T(`Update: ${data.title || "event"}`, `活動更新：${data.title || ""}`), body: String(data.body || "").slice(0, 140) };
+    case "referral_new": return { title: T("New referral 🤝", "新轉介 🤝"), body: `${data.fromName || ""} → ${data.customerName || ""}`, url: `${APP_URL}?referrals=1` };
+    case "referral_update": return { title: T("Referral update", "轉介更新"), body: `${data.customerName || ""} · ${data.stageLabel || ""}`, url: `${APP_URL}?referrals=1` };
     case "booking_request": return { title: T("Meeting request", "會議邀請"), body: `${data.guestName || ""} · ${data.when || ""}`, url: `${APP_URL}?bookings=1` };
     case "new_booking": return { title: T("New meeting booked", "新會議預約"), body: `${data.guestName || ""} · ${data.when || ""}`, url: `${APP_URL}?bookings=1` };
     case "booking_accepted": return { title: T("Meeting confirmed ✅", "會議已確認 ✅"), body: `${data.hostName || ""} · ${data.when || ""}` };
@@ -368,7 +444,7 @@ Deno.serve(async (req) => {
     ZH = recipient?.lang === "zh";
 
     // Card-exchange invites go to people who aren't members: respect anyone who unsubscribed
-    if (type === "card_exchange" && admin) {
+    if ((type === "card_exchange" || type === "referral_intro") && admin) {
       const { data: out } = await admin.from("email_optouts").select("email").eq("email", String(to).trim().toLowerCase()).maybeSingle();
       if (out) return new Response(JSON.stringify({ ok: true, skipped: "unsubscribed" }), { headers: cors });
     }
@@ -377,8 +453,8 @@ Deno.serve(async (req) => {
 
     const body: any = { from: FROM, to: [to], subject, html };
     // Replies to a card-exchange invite go straight to the member who scanned the card
-    const replyTo = String(data?.fromEmail || "").trim();
-    if (type === "card_exchange" && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(replyTo)) body.reply_to = replyTo;
+    const replyTo = String((type === "referral_intro" ? data?.receiverEmail : data?.fromEmail) || "").trim();
+    if ((type === "card_exchange" || type === "referral_intro") && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(replyTo)) body.reply_to = replyTo;
     // Attach a calendar invite for confirmed meetings
     if (type === "booking_accepted") {
       const ics = buildICS(data || {});

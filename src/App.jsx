@@ -942,6 +942,7 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
   const avRef = useRef();
   const [localAvatar, setLocalAvatar] = useState(p.avatar_url);
   const [showBooking, setShowBooking] = useState(false);
+  const [showRefer, setShowRefer] = useState(false);
 
   async function reportUser() {
     const reason = prompt("Report this profile — briefly, what's the issue? (spam, fake, inappropriate, etc.)");
@@ -1144,6 +1145,12 @@ function ProfileModal({ p, onClose, onRequest, matchState, user, isAdmin, showTo
             </a>
           )}
 
+          {/* Refer a customer (connected members who accept referrals) */}
+          {isAccepted&&!isDemo&&p.accepts_referrals&&p.id!==user?.id&&(
+            <button onClick={()=>setShowRefer(true)} className="w-full py-3 rounded-2xl text-white font-bold flex items-center justify-center gap-2" style={{background:"#7c6fe0"}}><Ic n="handshake" size={16}/> Refer a customer</button>
+          )}
+          {showRefer&&<ReferSheet to={p} user={user} showToast={showToast||(()=>{})} onClose={()=>setShowRefer(false)}/>}
+
           {/* Book a meeting (if host enabled bookings) */}
           {p.booking_enabled&&!isDemo&&p.id!==user?.id&&(
             <button onClick={()=>setShowBooking(true)} className="w-full py-3 rounded-2xl text-white font-bold" style={{background:"#7c6fe0"}}><Ic e="📅"/> Book a meeting</button>
@@ -1303,6 +1310,7 @@ function NotificationCenter({ user, notif, onClose, onGo }){
   if(notif.events>0)  items.push({emoji:"🎟️",title:`${notif.events} event registration${notif.events>1?"s":""}`,body:"Awaiting your approval",tab:"events"});
   if(notif.messages>0)items.push({emoji:"💬",title:`${notif.messages} unread message${notif.messages>1?"s":""}`,body:"Open your connections to reply",tab:"matching"});
   if(notif.bookings>0)items.push({emoji:"📅",title:`${notif.bookings} meeting request${notif.bookings>1?"s":""}`,body:"Accept or decline in your profile",tab:"profile"});
+  if(notif.referrals>0)items.push({emoji:"🤝",title:`${notif.referrals} referral${notif.referrals>1?"s":""} need${notif.referrals>1?"":"s"} you`,body:"New customers or fees to confirm — Me → Referrals",tab:"profile"});
   return (
     <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}
       className="fixed inset-0 !m-0 z-[90] flex items-start justify-center bg-black/80 pt-16 px-4"
@@ -2610,6 +2618,10 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
   const [filterExp, setFilterExp] = useState("");
   const [filterVerified, setFilterVerified] = useState(false);
   const [filterOpenTo, setFilterOpenTo] = useState("");
+  const [scope, setScope] = useState("all"); // all | connections
+  const [filterState, setFilterState] = useState("");
+  const [refOnly, setRefOnly] = useState(false);
+  const [sortBy, setSortBy] = useState("suggested");
   const [connLabelFilter, setConnLabelFilter] = useState(null);
   const [bookingTarget, setBookingTarget] = useState(null);
   const [selectedProfile, setSelectedProfile] = useState(null);
@@ -2803,8 +2815,20 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
     );
     const matchesVerified = !filterVerified || !!p.verified;
     const matchesOpenTo = !filterOpenTo || openToList(p).includes(filterOpenTo);
-    return matchesSearch && matchesIndustry && matchesRole && matchesAvail && matchesExp && matchesVerified && matchesOpenTo;
+    const matchesScope = scope==="all" || matchMap[p.id]?.status==="accepted";
+    const matchesState = !filterState || new RegExp(`\\b${filterState}\\b`,"i").test(p.location||"");
+    const matchesRef = !refOnly || !!p.accepts_referrals;
+    const extra = !search || [p.business_name,p.headline,p.project_name,p.project_industry].some(v=>String(v||"").toLowerCase().includes(q));
+    return (matchesSearch||extra) && matchesIndustry && matchesRole && matchesAvail && matchesExp && matchesVerified && matchesOpenTo && matchesScope && matchesState && matchesRef;
+  }).sort((a,b)=>{
+    if(sortBy==="name") return String(a.name||"").localeCompare(String(b.name||""));
+    const t=(p,k)=>p[k]?new Date(p[k]).getTime():0;
+    if(sortBy==="newest") return t(b,"created_at")-t(a,"created_at");
+    if(sortBy==="active") return Math.max(t(b,"last_active"),t(b,"updated_at"))-Math.max(t(a,"last_active"),t(a,"updated_at"));
+    return 0;
   });
+  const connCount = Object.values(matchMap).filter(r=>r.status==="accepted").length;
+  const anyFilter = !!(search||filterIndustry||filterRole||filterAvail||filterExp||filterVerified||filterOpenTo||filterState||refOnly||scope!=="all");
 
   function profileReadyToReachOut(){
     const need=[];
@@ -2906,9 +2930,28 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
           </button>
         </div>
 
+        {/* Who to show, where, and in what order */}
+        <div className="flex gap-2">
+          <div className="flex p-1 rounded-full flex-shrink-0" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
+            {[["all","Everyone"],["connections",`Connections${connCount?` ${connCount}`:""}`]].map(([id,l])=>(
+              <button key={id} type="button" onClick={()=>setScope(id)} className="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap"
+                style={scope===id?{background:"#7c6fe0",color:"#fff"}:{color:"rgba(255,255,255,0.55)"}}>{l}</button>
+            ))}
+          </div>
+          <select value={sortBy} onChange={e=>setSortBy(e.target.value)} aria-label="Sort" className="flex-1 min-w-0 rounded-full px-3 text-xs focus:outline-none"
+            style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.75)",colorScheme:"dark"}}>
+            <option value="suggested">Best match</option><option value="active">Recently active</option><option value="newest">Newest</option><option value="name">A–Z</option>
+          </select>
+        </div>
+
         {/* Quick filter: what people are open to */}
         <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" style={{scrollbarWidth:"none"}}>
-          <Pill active={!filterOpenTo} onClick={()=>setFilterOpenTo("")}>Everyone</Pill>
+          <select value={filterState} onChange={e=>setFilterState(e.target.value)} aria-label="Location" className="flex-shrink-0 rounded-full pl-3 pr-1 py-1.5 text-xs font-medium focus:outline-none"
+            style={{background:filterState?"#7c6fe0":"rgba(255,255,255,0.05)",border:`1px solid ${filterState?"#7c6fe0":BORDER}`,color:filterState?"#fff":"rgba(255,255,255,0.65)",colorScheme:"dark"}}>
+            <option value="">All states</option>{["VIC","NSW","QLD","WA","SA","ACT","TAS","NT"].map(x=><option key={x} value={x}>{x}</option>)}
+          </select>
+          <Pill active={!filterOpenTo&&!refOnly} onClick={()=>{setFilterOpenTo("");setRefOnly(false);}}>Anyone</Pill>
+          <Pill dot="#f59e0b" active={refOnly} onClick={()=>setRefOnly(v=>!v)}>Accepts referrals</Pill>
           {OPEN_TO.map(o=>(
             <Pill key={o.id} dot={o.color} active={filterOpenTo===o.id} onClick={()=>setFilterOpenTo(filterOpenTo===o.id?"":o.id)}>{o.label}</Pill>
           ))}
@@ -3014,7 +3057,11 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
 
       {/* People — compact rows; tap for the full profile */}
       <div>
-        {filtered.length>0&&<div className="text-white/55 text-xs font-semibold uppercase tracking-wider mb-1">Members <span className="text-white/35 font-normal normal-case tracking-normal">{filtered.length}</span></div>}
+        <div className="flex items-center justify-between mb-1">
+          <div className="text-white/55 text-xs font-semibold uppercase tracking-wider">{scope==="connections"?"Your connections":"Members"} <span className="text-white/35 font-normal normal-case tracking-normal">{filtered.length}</span></div>
+          {anyFilter&&<button type="button" onClick={()=>{setSearch("");setFilterIndustry("");setFilterRole("");setFilterAvail("");setFilterExp("");setFilterVerified(false);setFilterOpenTo("");setFilterState("");setRefOnly(false);setScope("all");}} className="text-[#c4b5fd] text-xs">Clear all</button>}
+        </div>
+        {filtered.length===0&&<div className="text-white/40 text-sm text-center py-8">{scope==="connections"&&connCount===0?"No connections yet — tap Connect on someone below “Everyone”.":"No one matches these filters."}</div>}
         {filtered.map((p,i)=>{
           const color=pal(p.id);
           const matchState=matchMap[p.id];
@@ -3022,7 +3069,7 @@ function MatchTab({ user, profile, isApproved, showToast, requireAuth, isAdmin, 
           const isPending=matchState?.status==="pending";
           const iSent=matchState?.from_user_id===user?.id;
           const reasons=String(p.id||"").startsWith("d")?[]:matchReasons(p);
-          const sub2=reasons[0]?`✨ ${reasons[0]}`:(p.skills||[]).slice(0,3).join(" · ");
+          const sub2=(p.accepts_referrals&&isAccepted)?"🤝 Accepts referrals":reasons[0]?`✨ ${reasons[0]}`:(p.skills||[]).slice(0,3).join(" · ");
           const pill="flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold";
           return (
             <div key={p.id} className="flex items-center gap-3 py-3" style={{borderBottom:`1px solid ${BORDER}`}}>
@@ -5093,6 +5140,7 @@ function AsksBoard({ user, profile, isApproved, isAdmin, showToast }){
   const [posts,setPosts]=useState(null);
   const [setup,setSetup]=useState(false);
   const [kind,setKind]=useState("all");
+  const [q,setQ]=useState("");
   const [mineOnly,setMineOnly]=useState(false);
   const [replyCounts,setReplyCounts]=useState({});
   const [showNew,setShowNew]=useState(false);
@@ -5108,7 +5156,9 @@ function AsksBoard({ user, profile, isApproved, isAdmin, showToast }){
   }
   useEffect(()=>{ load(); },[user?.id]);
   if(setup) return <SetupNotice what="Asks & Offers"/>;
-  const list=(posts||[]).filter(p=>(kind==="all"||p.kind===kind)&&(!mineOnly||p.user_id===user.id))
+  const needle=q.trim().toLowerCase();
+  const list=(posts||[]).filter(p=>(kind==="all"||p.kind===kind)&&(!mineOnly||p.user_id===user.id)
+      &&(!needle||[p.title,p.body,p.author?.name,p.category].some(v=>String(v||"").toLowerCase().includes(needle))))
     .sort((a,b)=>(a.status==="closed")-(b.status==="closed"));
   return (
     <div className="space-y-4">
@@ -5120,6 +5170,7 @@ function AsksBoard({ user, profile, isApproved, isAdmin, showToast }){
         </span>
         <span className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xl flex-shrink-0" style={{background:"#7c6fe0"}}>+</span>
       </button>
+      {(posts||[]).length>3&&<SearchBar value={q} onChange={setQ} placeholder="Search asks and offers"/>}
       <div className="flex gap-2 overflow-x-auto pb-1" style={{scrollbarWidth:"none"}}>
         <Pill active={kind==="all"&&!mineOnly} onClick={()=>{setKind("all");setMineOnly(false);}}>All</Pill>
         <Pill dot="#fbbf24" active={kind==="ask"&&!mineOnly} onClick={()=>{setKind("ask");setMineOnly(false);}}>Asks</Pill>
@@ -5127,7 +5178,7 @@ function AsksBoard({ user, profile, isApproved, isAdmin, showToast }){
         <Pill active={mineOnly} onClick={()=>{setMineOnly(!mineOnly);setKind("all");}}>My posts</Pill>
       </div>
       {posts===null ? <SkeletonList n={3}/> : list.length===0 ? (
-        <EmptyState emoji="💬" title={mineOnly?"You haven't posted yet":"Nothing here yet"} body="Be the first — post what you need or what you can offer." />
+        <EmptyState emoji="💬" title={needle?"No posts match your search":mineOnly?"You haven't posted yet":"Nothing here yet"} body="Be the first — post what you need or what you can offer." />
       ) : (
         <div className="space-y-3">
           {list.map(p=>{ const a=p.author||{}; const mine=p.user_id===user.id; return (
@@ -5238,6 +5289,7 @@ function PerksBoard({ user, profile, isApproved, isAdmin, showToast }){
   const [perks,setPerks]=useState(null);
   const [setup,setSetup]=useState(false);
   const [cat,setCat]=useState("");
+  const [q,setQ]=useState("");
   const [showForm,setShowForm]=useState(false);
   const [open,setOpen]=useState(null);
   async function load(){
@@ -5249,7 +5301,8 @@ function PerksBoard({ user, profile, isApproved, isAdmin, showToast }){
   useEffect(()=>{ load(); },[user?.id]);
   if(setup) return <SetupNotice what="Member Perks"/>;
   const cats=[...new Set((perks||[]).map(p=>p.category).filter(Boolean))];
-  const list=(perks||[]).filter(p=>!cat||p.category===cat);
+  const needle=q.trim().toLowerCase();
+  const list=(perks||[]).filter(p=>(!cat||p.category===cat)&&(!needle||[p.title,p.offer,p.business_name,p.description,p.category].some(v=>String(v||"").toLowerCase().includes(needle))));
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -5260,6 +5313,7 @@ function PerksBoard({ user, profile, isApproved, isAdmin, showToast }){
         <button type="button" onClick={()=>{ if(!isApproved){ showToast("Your account is pending admin approval","error"); return; } setShowForm(true); }}
           className="flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold" style={{background:"rgba(124,111,224,0.12)",border:"1px solid rgba(124,111,224,0.4)",color:"#c4b5fd"}}>+ Offer a perk</button>
       </div>
+      {(perks||[]).length>3&&<SearchBar value={q} onChange={setQ} placeholder="Search perks"/>}
       {cats.length>1&&(
         <div className="flex gap-2 overflow-x-auto pb-1" style={{scrollbarWidth:"none"}}>
           <Pill active={!cat} onClick={()=>setCat("")}>All</Pill>
@@ -5450,6 +5504,7 @@ function CirclesBoard({ user, profile, isApproved, isAdmin, showToast }){
   const [faces,setFaces]=useState({});
   const [open,setOpen]=useState(null);
   const [showNew,setShowNew]=useState(false);
+  const [q,setQ]=useState("");
   async function load(){
     const [c,m]=await Promise.all([
       supabase.from("circles").select("*").order("created_at"),
@@ -5487,9 +5542,11 @@ function CirclesBoard({ user, profile, isApproved, isAdmin, showToast }){
         <button type="button" onClick={()=>{ if(!isApproved){ showToast("Your account is pending admin approval","error"); return; } setShowNew(true); }}
           className="flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold" style={{background:"rgba(124,111,224,0.12)",border:"1px solid rgba(124,111,224,0.4)",color:"#c4b5fd"}}>+ Start a circle</button>
       </div>
+      {(circles||[]).length>4&&<SearchBar value={q} onChange={setQ} placeholder="Search circles"/>}
       {circles===null ? <SkeletonList n={3}/> : (
         <div className="space-y-3">
-          {sorted.map(c=>{ const ids=members[c.id]||[]; const me=joined(c); return (
+          {q.trim()&&!sorted.some(c=>[c.name,c.description].some(v=>String(v||"").toLowerCase().includes(q.trim().toLowerCase())))&&<div className="text-white/40 text-sm text-center py-6">No circles match — start one!</div>}
+          {sorted.filter(c=>!q.trim()||[c.name,c.description].some(v=>String(v||"").toLowerCase().includes(q.trim().toLowerCase()))).map(c=>{ const ids=members[c.id]||[]; const me=joined(c); return (
             <Card key={c.id} className="p-4">
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 text-[#c4b5fd]" style={{background:"rgba(124,111,224,0.10)",border:"1px solid rgba(167,139,250,0.25)"}}><Ic n={c.icon||"users"} size={20}/></div>
@@ -6437,7 +6494,629 @@ function ProfileStrength({ profile }){
   );
 }
 
-function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin, onGoTab }) {
+// ═════════════════════════════════════════════════
+// REFERRALS — connected members refer customers to each other and track the deal
+// ═════════════════════════════════════════════════
+const REF_STAGES=[
+  ["referred","New"],["contacted","Contacted"],["qualified","Qualified"],["proposal","Proposal / quote"],
+  ["won","Won"],["settled","Settled"],["fee_paid","Fee paid"],["fee_received","Fee received"],
+];
+const REF_STAGE_LABEL=Object.fromEntries([...REF_STAGES,["lost","Lost"]]);
+const REF_DONE=new Set(["fee_received","lost"]);
+const REF_PEOPLE_SEL="id,name,avatar_url,email,role,business_name,mobile";
+
+function money(n){
+  if(n==null||n==="") return "";
+  const v=Number(n); if(!Number.isFinite(v)) return "";
+  return v.toLocaleString("en-AU",{style:"currency",currency:"AUD",minimumFractionDigits:v%1?2:0,maximumFractionDigits:2});
+}
+function feeText(type,value){
+  if(type==="percent"&&value!=null) return `${Number(value)}% of the deal`;
+  if(type==="fixed"&&value!=null) return `${money(value)} per successful referral`;
+  return "Fee by agreement";
+}
+function refStageStyle(stage){
+  if(stage==="lost") return {background:"rgba(239,68,68,0.12)",color:"#f87171"};
+  if(stage==="fee_received") return {background:"rgba(16,185,129,0.14)",color:"#34d399"};
+  if(["won","settled","fee_paid"].includes(stage)) return {background:"rgba(16,185,129,0.10)",color:"#6ee7b7"};
+  if(stage==="referred") return {background:"rgba(245,158,11,0.14)",color:"#fbbf24"};
+  return {background:"rgba(124,111,224,0.16)",color:"#c4b5fd"};
+}
+// What (if anything) is waiting on me for this referral
+function refNeedsAction(r,uid){
+  if(!r||!uid) return null;
+  if(r.receiver_id===uid&&r.stage==="referred") return "New — get in touch with the customer";
+  if(r.receiver_id===uid&&r.stage==="settled") return "Pay the referral fee";
+  if(r.referrer_id===uid&&r.stage==="fee_paid") return "Confirm you received the fee";
+  return null;
+}
+function refUrl(){ return `${window.location.origin}${window.location.pathname}?referrals=1`; }
+
+// Email the customer a short intro on behalf of both members
+async function sendReferralIntro(r){
+  if(!r?.customer_email) return false;
+  let desc="";
+  try{ if(r.offer_id){ const {data}=await supabase.from("referral_offers").select("description").eq("id",r.offer_id).maybeSingle(); desc=data?.description||""; } }catch(e){}
+  const rc=r.receiver||{}, rf=r.referrer||{};
+  const origin=window.location.origin;
+  await sendEmail("referral_intro", String(r.customer_email).trim(), {
+    customerName:r.customer_name, referrerName:rf.name||"An ABAA member",
+    receiverName:rc.name||"", receiverRole:rc.role||"", receiverCompany:rc.business_name||"",
+    receiverEmail:rc.email||"", receiverMobile:rc.mobile||"", receiverPhoto:rc.avatar_url||"",
+    service:r.offer_title||"", serviceDescription:desc, needs:r.needs||"",
+    cardUrl:`${origin}?card=${r.receiver_id}`, joinUrl:`${origin}?ref=${r.referrer_id}`,
+    unsubUrl:`${origin}?unsub=${encodeURIComponent(String(r.customer_email).trim())}`,
+  });
+  await supabase.from("referrals").update({intro_sent_at:new Date().toISOString()}).eq("id",r.id);
+  return true;
+}
+
+// ── Refer a customer to a connected member ──
+function ReferSheet({ to, user, onClose, showToast, onDone }){
+  const [offers,setOffers]=useState(null);
+  const [offerId,setOfferId]=useState("");
+  const [f,setF]=useState({customer_name:"",customer_email:"",customer_phone:"",customer_company:"",needs:"",note:""});
+  const [consent,setConsent]=useState(false);
+  const [intro,setIntro]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [err,setErr]=useState("");
+  useEffect(()=>{
+    supabase.from("referral_offers").select("*").eq("owner_id",to.id).eq("active",true).order("created_at")
+      .then(({data})=>{ setOffers(data||[]); if(data&&data.length) setOfferId(data[0].id); }).catch(()=>setOffers([]));
+  },[to.id]);
+  const set=(k)=>(e)=>{ setErr(""); setF(x=>({...x,[k]:e.target.value})); };
+  const offer=(offers||[]).find(o=>o.id===offerId);
+  const first=String(to.name||"them").split(" ")[0];
+
+  async function submit(){
+    if(!f.customer_name.trim()){ setErr("Add the customer's name"); return; }
+    if(!f.customer_email.trim()&&!f.customer_phone.trim()){ setErr("Add an email or phone so they can be contacted"); return; }
+    if(f.customer_email.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.customer_email.trim())){ setErr("That email doesn't look right"); return; }
+    if(!consent){ setErr("Please confirm the customer agreed to be contacted"); return; }
+    setSaving(true);
+    try{
+      const {data:r,error}=await supabase.from("referrals").insert({
+        referrer_id:user.id, receiver_id:to.id, offer_id:offerId||null, offer_title:offerId?null:"General referral",
+        customer_name:f.customer_name.trim(), customer_email:f.customer_email.trim()||null, customer_phone:f.customer_phone.trim()||null,
+        customer_company:f.customer_company.trim()||null, needs:f.needs.trim()||null, consent:true,
+      }).select(`*, referrer:profiles!referrals_referrer_id_fkey(${REF_PEOPLE_SEL}), receiver:profiles!referrals_receiver_id_fkey(${REF_PEOPLE_SEL})`).single();
+      if(error) throw error;
+      if(f.note.trim()) await supabase.from("referral_events").insert({referral_id:r.id,actor_id:user.id,kind:"note",body:f.note.trim()});
+      if(to.email) sendEmail("referral_new", to.email, {
+        fromName:r.referrer?.name||"A member", customerName:r.customer_name, customerCompany:r.customer_company||"",
+        service:r.offer_title, feeText:feeText(r.fee_type,r.fee_value), needs:r.needs||"", url:refUrl(),
+      });
+      if(intro&&r.customer_email) await sendReferralIntro(r);
+      showToast(`Referral sent to ${first} ✓`);
+      onDone&&onDone(r); onClose();
+    }catch(e){ setErr(e.message||"Couldn't send the referral"); }
+    setSaving(false);
+  }
+
+  return (
+    <Sheet title={`Refer a customer to ${first}`} subtitle="Only you and they can see this referral" onClose={onClose}
+      footer={<PrimaryBtn onClick={submit} loading={saving} className="w-full">Send referral</PrimaryBtn>}>
+      <div className="space-y-4">
+        <div>
+          <div className="text-white/50 text-xs font-semibold mb-2">Service</div>
+          {offers===null ? <div className="text-white/35 text-sm">Loading…</div>
+          : offers.length===0 ? <div className="text-white/50 text-sm rounded-2xl p-3" style={{background:CARD_BG,border:`1px solid ${BORDER}`}}>General referral · fee by agreement</div>
+          : <div className="space-y-2">{offers.map(o=>(
+              <button key={o.id} type="button" onClick={()=>setOfferId(o.id)} className="w-full text-left p-3 rounded-2xl"
+                style={{background:offerId===o.id?"rgba(124,111,224,0.14)":CARD_BG,border:offerId===o.id?"1px solid rgba(167,139,250,0.5)":`1px solid ${BORDER}`}}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-white text-sm font-semibold">{o.title}</span>
+                  <span className="text-[#c4b5fd] text-xs flex-shrink-0">{feeText(o.fee_type,o.fee_value)}</span>
+                </div>
+                {o.ideal_customer&&<div className="text-white/45 text-xs mt-1">Ideal customer: {o.ideal_customer}</div>}
+              </button>
+            ))}</div>}
+          {to.referral_terms&&<div className="text-white/40 text-xs mt-2">Terms: {to.referral_terms}</div>}
+        </div>
+        <div className="space-y-2">
+          <div className="text-white/50 text-xs font-semibold">Customer</div>
+          <input value={f.customer_name} onChange={set("customer_name")} placeholder="Name *" className={fieldCls} style={fieldStyle}/>
+          <input value={f.customer_email} onChange={set("customer_email")} placeholder="Email" type="email" className={fieldCls} style={fieldStyle}/>
+          <input value={f.customer_phone} onChange={set("customer_phone")} placeholder="Phone" type="tel" className={fieldCls} style={fieldStyle}/>
+          <input value={f.customer_company} onChange={set("customer_company")} placeholder="Company (optional)" className={fieldCls} style={fieldStyle}/>
+          <textarea value={f.needs} onChange={set("needs")} placeholder="What do they need?" rows={3} className={fieldCls} style={fieldStyle}/>
+          <textarea value={f.note} onChange={set("note")} placeholder={`Private note to ${first} (optional)`} rows={2} className={fieldCls} style={fieldStyle}/>
+        </div>
+        <button type="button" onClick={()=>{setConsent(c=>!c);setErr("");}} className="w-full flex items-start gap-3 text-left">
+          <span className="w-5 h-5 rounded-md flex-shrink-0 mt-0.5 flex items-center justify-center text-xs text-white" style={{background:consent?"#7c6fe0":"transparent",border:consent?"none":"1.5px solid rgba(255,255,255,0.3)"}}>{consent?"✓":""}</span>
+          <span className="text-white/75 text-sm">The customer agreed that I share their details with {first}</span>
+        </button>
+        {f.customer_email.trim()&&(
+          <button type="button" onClick={()=>setIntro(v=>!v)} className="w-full flex items-start gap-3 text-left">
+            <span className="w-5 h-5 rounded-md flex-shrink-0 mt-0.5 flex items-center justify-center text-xs text-white" style={{background:intro?"#7c6fe0":"transparent",border:intro?"none":"1.5px solid rgba(255,255,255,0.3)"}}>{intro?"✓":""}</span>
+            <span>
+              <span className="block text-white/75 text-sm">Email the customer a short intro now</span>
+              <span className="block text-white/35 text-xs mt-0.5">Introduces {first} and the service, and explains ABAA. You can also send it later, or skip it and contact them yourself.</span>
+            </span>
+          </button>
+        )}
+        <div aria-live="polite" className="text-red-400 text-sm min-h-[1px]">{err}</div>
+      </div>
+    </Sheet>
+  );
+}
+
+// ── One referral: progress, deal value, fee, notes and history ──
+function ReferralSheet({ referral, user, onClose, onChanged, showToast }){
+  const [r,setR]=useState(referral);
+  const [events,setEvents]=useState([]);
+  const [note,setNote]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [lostOpen,setLostOpen]=useState(false);
+  const [lostReason,setLostReason]=useState("");
+  const [deal,setDeal]=useState(referral.deal_value??"");
+  const [feeAmt,setFeeAmt]=useState(referral.fee_amount??"");
+  const [confirmWithdraw,setConfirmWithdraw]=useState(false);
+  const iReceive=r.receiver_id===user.id;
+  const other=iReceive?r.referrer:r.receiver;
+  const active=!REF_DONE.has(r.stage);
+  const idx=REF_STAGES.findIndex(s=>s[0]===r.stage);
+  const next=iReceive&&idx>=0&&idx<REF_STAGES.length-2?REF_STAGES[idx+1]:null; // receiver goes up to "fee paid"
+
+  async function loadEvents(){
+    const {data}=await supabase.from("referral_events").select("*").eq("referral_id",r.id).order("created_at",{ascending:true});
+    setEvents(data||[]);
+  }
+  useEffect(()=>{ loadEvents(); },[r.id]);
+  const nameOf=(id)=>id===user.id?"You":(id===r.referrer_id?r.referrer?.name:r.receiver?.name)||"Member";
+
+  async function update(patch,{notify=false,toast}={}){
+    setBusy(true);
+    try{
+      const {data,error}=await supabase.from("referrals").update(patch).eq("id",r.id)
+        .select(`*, referrer:profiles!referrals_referrer_id_fkey(${REF_PEOPLE_SEL}), receiver:profiles!referrals_receiver_id_fkey(${REF_PEOPLE_SEL})`).single();
+      if(error) throw error;
+      setR(data); setDeal(data.deal_value??""); setFeeAmt(data.fee_amount??""); onChanged&&onChanged(data); loadEvents();
+      if(notify&&other?.email) sendEmail("referral_update", other.email, {
+        byName:(iReceive?data.receiver?.name:data.referrer?.name)||"A member", customerName:data.customer_name,
+        service:data.offer_title, stageLabel:REF_STAGE_LABEL[data.stage], stage:data.stage,
+        feeAmount:data.fee_amount!=null?money(data.fee_amount):"", lostReason:data.lost_reason||"", url:refUrl(),
+      });
+      if(toast) showToast(toast);
+    }catch(e){ showToast(e.message||"Couldn't update","error"); }
+    setBusy(false);
+  }
+  const moveTo=(stage,extra={})=>update({stage,...extra},{notify:true,toast:`Marked as ${REF_STAGE_LABEL[stage]} ✓`});
+  function saveDeal(){
+    const v=String(deal).replace(/[^\d.]/g,""); const n=v===""?null:Number(v);
+    if(n===r.deal_value||(n==null&&r.deal_value==null)) return;
+    update({deal_value:n});
+  }
+  function saveFee(){
+    const v=String(feeAmt).replace(/[^\d.]/g,""); const n=v===""?null:Number(v);
+    if(n===r.fee_amount||(n==null&&r.fee_amount==null)) return;
+    update({fee_amount:n});
+  }
+  async function addNote(){
+    if(!note.trim()) return;
+    const {error}=await supabase.from("referral_events").insert({referral_id:r.id,actor_id:user.id,kind:"note",body:note.trim()});
+    if(error){ showToast(error.message,"error"); return; }
+    setNote(""); loadEvents();
+  }
+  async function intro(){
+    setBusy(true);
+    try{ if(await sendReferralIntro(r)){ showToast("Intro email sent to the customer ✓"); const {data}=await supabase.from("referrals").select("intro_sent_at").eq("id",r.id).single(); setR(x=>({...x,intro_sent_at:data?.intro_sent_at||new Date().toISOString()})); loadEvents(); } }
+    catch(e){ showToast("Couldn't send the email","error"); }
+    setBusy(false);
+  }
+  async function withdraw(){
+    const {error}=await supabase.from("referrals").delete().eq("id",r.id);
+    if(error){ showToast(error.message,"error"); return; }
+    showToast("Referral withdrawn"); onChanged&&onChanged({...r,_deleted:true}); onClose();
+  }
+
+  const lbl="text-white/45 text-xs font-semibold mb-1.5";
+  const box={background:CARD_BG,border:`1px solid ${BORDER}`};
+  return (
+    <Sheet title={r.customer_name} subtitle={`${r.offer_title||"Referral"} · ${iReceive?"from":"to"} ${other?.name||"member"}`} onClose={onClose}>
+      <div className="space-y-5">
+        {/* Progress */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={refStageStyle(r.stage)}>{REF_STAGE_LABEL[r.stage]}</span>
+            <span className="text-white/35 text-xs">Updated {timeAgo(r.updated_at||r.created_at)}</span>
+          </div>
+          {r.stage!=="lost"&&(
+            <div className="flex gap-1">{REF_STAGES.map(([id],i)=>(
+              <div key={id} className="h-1.5 flex-1 rounded-full" style={{background:i<=idx?"#a78bfa":"rgba(255,255,255,0.08)"}}/>
+            ))}</div>
+          )}
+          {r.stage==="lost"&&r.lost_reason&&<div className="text-white/50 text-xs mt-1">Reason: {r.lost_reason}</div>}
+          {refNeedsAction(r,user.id)&&<div className="text-amber-300 text-xs mt-2">● {refNeedsAction(r,user.id)}</div>}
+        </div>
+
+        {/* Main actions */}
+        {active&&(
+          <div className="space-y-2">
+            {iReceive&&next&&(
+              <PrimaryBtn onClick={()=>moveTo(next[0])} loading={busy} className="w-full">
+                {next[0]==="fee_paid"?`Mark referral fee as paid${r.fee_amount!=null?` (${money(r.fee_amount)})`:""}`:`Mark as ${next[1]}`}
+              </PrimaryBtn>
+            )}
+            {!iReceive&&r.stage==="fee_paid"&&(
+              <PrimaryBtn onClick={()=>moveTo("fee_received")} loading={busy} className="w-full">Confirm fee received{r.fee_amount!=null?` (${money(r.fee_amount)})`:""}</PrimaryBtn>
+            )}
+            {!iReceive&&r.stage!=="fee_paid"&&<div className="text-white/45 text-xs">{String(other?.name||"They").split(" ")[0]} updates the progress. You'll get an email at each step.</div>}
+            <div className="flex gap-2">
+              {iReceive&&(
+                <select value="" onChange={e=>{ if(e.target.value) moveTo(e.target.value); }} className="flex-1 min-w-0 rounded-full px-3 py-2 text-sm focus:outline-none"
+                  style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.7)",colorScheme:"dark"}}>
+                  <option value="">Move to another stage…</option>
+                  {REF_STAGES.filter(s=>s[0]!=="fee_received"&&s[0]!==r.stage).map(([id,l])=><option key={id} value={id}>{l}</option>)}
+                </select>
+              )}
+              <button type="button" onClick={()=>setLostOpen(o=>!o)} className="px-4 py-2 rounded-full text-sm" style={{color:"#f87171",border:"1px solid rgba(239,68,68,0.3)"}}>Mark lost</button>
+            </div>
+            {lostOpen&&(
+              <div className="flex gap-2">
+                <input value={lostReason} onChange={e=>setLostReason(e.target.value)} placeholder="Reason (optional)" className={fieldCls} style={fieldStyle}/>
+                <button type="button" onClick={()=>{ setLostOpen(false); moveTo("lost",{lost_reason:lostReason.trim()||null}); }} className="px-4 rounded-2xl text-sm font-semibold text-white flex-shrink-0" style={{background:"#ef4444"}}>Confirm</button>
+              </div>
+            )}
+          </div>
+        )}
+        {!active&&iReceive&&(
+          <button type="button" onClick={()=>moveTo(r.stage==="lost"?"referred":"settled")} className="text-white/45 text-xs underline">Reopen this referral</button>
+        )}
+
+        {/* Deal & fee */}
+        <div className="rounded-2xl p-4 space-y-3" style={box}>
+          <div className="flex items-center justify-between text-sm"><span className="text-white/50">Agreed fee</span><span className="text-white">{feeText(r.fee_type,r.fee_value)}</span></div>
+          {iReceive&&active ? (
+            <>
+              <div>
+                <div className={lbl}>Deal value (AUD)</div>
+                <input value={deal} onChange={e=>setDeal(e.target.value)} onBlur={saveDeal} inputMode="decimal" placeholder="e.g. 12000" className={fieldCls} style={fieldStyle}/>
+              </div>
+              {r.fee_type==="agreement"&&(
+                <div>
+                  <div className={lbl}>Referral fee agreed (AUD)</div>
+                  <input value={feeAmt} onChange={e=>setFeeAmt(e.target.value)} onBlur={saveFee} inputMode="decimal" placeholder="e.g. 500" className={fieldCls} style={fieldStyle}/>
+                </div>
+              )}
+            </>
+          ) : (
+            r.deal_value!=null&&<div className="flex items-center justify-between text-sm"><span className="text-white/50">Deal value</span><span className="text-white">{money(r.deal_value)}</span></div>
+          )}
+          <div className="flex items-center justify-between text-sm pt-1" style={{borderTop:`1px solid ${BORDER}`}}>
+            <span className="text-white/50 pt-2">Referral fee</span>
+            <span className="text-white font-semibold pt-2">{r.fee_amount!=null?money(r.fee_amount):<span className="text-white/35 font-normal">Set when the deal is won</span>}</span>
+          </div>
+        </div>
+
+        {/* Customer */}
+        <div className="rounded-2xl p-4" style={box}>
+          <div className="text-white text-sm font-semibold">{r.customer_name}{r.customer_company?` · ${r.customer_company}`:""}</div>
+          {r.needs&&<div className="text-white/55 text-sm mt-1 whitespace-pre-wrap">{r.needs}</div>}
+          <div className="flex gap-2 mt-3">
+            {r.customer_phone&&<a href={`tel:${String(r.customer_phone).replace(/[^\d+]/g,"")}`} className="flex-1 py-2 rounded-xl text-xs font-semibold text-center text-white/80" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>Call</a>}
+            {r.customer_email&&<a href={`mailto:${r.customer_email}`} className="flex-1 py-2 rounded-xl text-xs font-semibold text-center text-white/80" style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>Email</a>}
+          </div>
+          {r.customer_email&&active&&(
+            <button type="button" onClick={intro} disabled={busy} className="w-full mt-2 py-2 rounded-xl text-xs font-semibold text-[#c4b5fd]" style={{background:"rgba(124,111,224,0.12)",border:"1px solid rgba(167,139,250,0.3)"}}>
+              {r.intro_sent_at?`Intro sent ${new Date(r.intro_sent_at).toLocaleDateString("en-AU",{day:"numeric",month:"short"})} · Send again`:"Send the customer an intro email"}
+            </button>
+          )}
+          <div className="text-white/30 text-[11px] mt-2">{r.referrer_id===user.id?"You":r.referrer?.name} confirmed the customer agreed to be contacted · {new Date(r.created_at).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"})}</div>
+        </div>
+
+        {/* Notes & history */}
+        <div>
+          <div className={lbl}>Notes & history</div>
+          <div className="flex gap-2 mb-3">
+            <input value={note} onChange={e=>setNote(e.target.value)} onKeyDown={e=>{ if(e.key==="Enter") addNote(); }} placeholder={`Note for you and ${String(other?.name||"them").split(" ")[0]}`} className={fieldCls} style={fieldStyle}/>
+            <button type="button" onClick={addNote} className="px-4 rounded-2xl text-sm font-semibold text-white flex-shrink-0" style={{background:"#7c6fe0"}}>Add</button>
+          </div>
+          <div className="space-y-2.5">
+            {[...events].reverse().map(ev=>(
+              <div key={ev.id} className="flex gap-2.5 text-xs">
+                <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{background:ev.kind==="note"?"#7cb9e8":"#a78bfa"}}/>
+                <div className="flex-1 min-w-0">
+                  <div className="text-white/75">
+                    {ev.kind==="created"?<><b className="font-semibold">{nameOf(ev.actor_id)}</b> made the referral</>
+                    :ev.kind==="stage"?<><b className="font-semibold">{nameOf(ev.actor_id)}</b> marked it {REF_STAGE_LABEL[ev.stage]||ev.stage}{ev.body?` — ${ev.body}`:""}</>
+                    :ev.kind==="note"?<><b className="font-semibold">{nameOf(ev.actor_id)}:</b> {ev.body}</>
+                    :<><b className="font-semibold">{nameOf(ev.actor_id)}</b> · {ev.body}</>}
+                  </div>
+                  <div className="text-white/30 mt-0.5">{new Date(ev.created_at).toLocaleString("en-AU",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {!iReceive&&r.stage==="referred"&&(
+          confirmWithdraw
+            ? <div className="flex gap-2"><button type="button" onClick={withdraw} className="flex-1 py-2.5 rounded-2xl text-sm font-semibold text-white" style={{background:"#ef4444"}}>Yes, withdraw</button><button type="button" onClick={()=>setConfirmWithdraw(false)} className="flex-1 py-2.5 rounded-2xl text-sm text-white/70" style={box}>Keep</button></div>
+            : <button type="button" onClick={()=>setConfirmWithdraw(true)} className="w-full text-white/40 text-xs py-1">Withdraw this referral</button>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+// ── A service I accept referrals for ──
+function ReferralOfferSheet({ offer, user, onClose, onSaved, showToast }){
+  const [f,setF]=useState({title:offer?.title||"",description:offer?.description||"",ideal_customer:offer?.ideal_customer||"",fee_type:offer?.fee_type||"percent",fee_value:offer?.fee_value??""});
+  const [saving,setSaving]=useState(false);
+  const [err,setErr]=useState("");
+  const set=(k)=>(e)=>{ setErr(""); setF(x=>({...x,[k]:e.target.value})); };
+  async function save(){
+    if(!f.title.trim()){ setErr("Give the service a name"); return; }
+    const v=f.fee_type==="agreement"?null:Number(String(f.fee_value).replace(/[^\d.]/g,""));
+    if(f.fee_type!=="agreement"&&(!Number.isFinite(v)||v<=0)){ setErr(f.fee_type==="percent"?"Enter the percentage, e.g. 10":"Enter the fee amount, e.g. 300"); return; }
+    if(f.fee_type==="percent"&&v>100){ setErr("The percentage can't be more than 100"); return; }
+    setSaving(true);
+    const row={owner_id:user.id,title:f.title.trim(),description:f.description.trim()||null,ideal_customer:f.ideal_customer.trim()||null,fee_type:f.fee_type,fee_value:v};
+    const q=offer?.id?supabase.from("referral_offers").update(row).eq("id",offer.id):supabase.from("referral_offers").insert(row);
+    const {error}=await q;
+    setSaving(false);
+    if(error){ setErr(error.message); return; }
+    showToast("Saved ✓"); onSaved&&onSaved(); onClose();
+  }
+  const seg=(id,label)=>(
+    <button key={id} type="button" onClick={()=>setF(x=>({...x,fee_type:id}))} className="flex-1 py-2 rounded-xl text-xs font-semibold"
+      style={f.fee_type===id?{background:"#7c6fe0",color:"#fff"}:{color:"rgba(255,255,255,0.6)"}}>{label}</button>
+  );
+  return (
+    <Sheet title={offer?.id?"Edit service":"Add a service"} subtitle="What connected members can refer to you" onClose={onClose}
+      footer={<PrimaryBtn onClick={save} loading={saving} className="w-full">Save</PrimaryBtn>}>
+      <div className="space-y-3">
+        <input value={f.title} onChange={set("title")} placeholder="Service or product, e.g. Business bookkeeping *" className={fieldCls} style={fieldStyle}/>
+        <textarea value={f.description} onChange={set("description")} rows={3} placeholder="Short description (shown to the customer in the intro email)" className={fieldCls} style={fieldStyle}/>
+        <input value={f.ideal_customer} onChange={set("ideal_customer")} placeholder="Ideal customer, e.g. cafés with 5+ staff" className={fieldCls} style={fieldStyle}/>
+        <div>
+          <div className="text-white/45 text-xs font-semibold mb-1.5">Referral fee</div>
+          <div className="flex gap-1 p-1 rounded-2xl" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
+            {seg("percent","% of deal")}{seg("fixed","Fixed amount")}{seg("agreement","By agreement")}
+          </div>
+        </div>
+        {f.fee_type!=="agreement"&&(
+          <div className="flex items-center gap-2">
+            {f.fee_type==="fixed"&&<span className="text-white/60 text-sm">$</span>}
+            <input value={f.fee_value} onChange={set("fee_value")} inputMode="decimal" placeholder={f.fee_type==="percent"?"10":"300"} className={fieldCls} style={fieldStyle}/>
+            {f.fee_type==="percent"&&<span className="text-white/60 text-sm">%</span>}
+          </div>
+        )}
+        <div className="text-white/35 text-xs">{f.fee_type==="percent"?"The fee is worked out from the deal value you enter when the deal is won.":f.fee_type==="fixed"?"Paid once the referred deal is won.":"You'll agree the fee with the member for each referral."} Changing this later doesn't affect referrals already made.</div>
+        <div aria-live="polite" className="text-red-400 text-sm min-h-[1px]">{err}</div>
+      </div>
+    </Sheet>
+  );
+}
+
+// ── Me → Referrals ──
+function ReferralsPage({ user, profile, setProfile, showToast }){
+  const [view,setView]=useState("received"); // received | sent | services
+  const [rows,setRows]=useState(null);
+  const [offers,setOffers]=useState([]);
+  const [open,setOpen]=useState(null);
+  const [editOffer,setEditOffer]=useState(null);
+  const [q,setQ]=useState("");
+  const [chip,setChip]=useState("active");
+  const [member,setMember]=useState("");
+  const [service,setService]=useState("");
+  const [period,setPeriod]=useState("");
+  const [doneOpen,setDoneOpen]=useState(false);
+  const [terms,setTerms]=useState(profile?.referral_terms||"");
+  const accepts=!!profile?.accepts_referrals;
+
+  async function load(){
+    const {data,error}=await supabase.from("referrals")
+      .select(`*, referrer:profiles!referrals_referrer_id_fkey(${REF_PEOPLE_SEL}), receiver:profiles!referrals_receiver_id_fkey(${REF_PEOPLE_SEL})`)
+      .or(`referrer_id.eq.${user.id},receiver_id.eq.${user.id}`).order("updated_at",{ascending:false});
+    setRows(error?[]:(data||[]));
+  }
+  async function loadOffers(){
+    const {data}=await supabase.from("referral_offers").select("*").eq("owner_id",user.id).order("created_at");
+    setOffers(data||[]);
+  }
+  useEffect(()=>{
+    load(); loadOffers();
+    return startLive(`referrals-${user.id}`,[{table:"referrals"}],load,{fast:20000,slow:60000});
+  },[user.id]);
+  useEffect(()=>{ setMember(""); setService(""); setChip("active"); setQ(""); },[view]);
+
+  async function toggleAccept(){
+    const v=!accepts;
+    const {error}=await supabase.from("profiles").update({accepts_referrals:v}).eq("id",user.id);
+    if(error){ showToast(error.message,"error"); return; }
+    setProfile(p=>({...p,accepts_referrals:v}));
+    showToast(v?"You're accepting referrals ✓":"Referrals turned off");
+  }
+  async function saveTerms(){
+    if((profile?.referral_terms||"")===terms) return;
+    const {error}=await supabase.from("profiles").update({referral_terms:terms.trim()||null}).eq("id",user.id);
+    if(!error) setProfile(p=>({...p,referral_terms:terms.trim()||null}));
+  }
+  async function toggleOffer(o){
+    await supabase.from("referral_offers").update({active:!o.active}).eq("id",o.id); loadOffers();
+  }
+  async function deleteOffer(o){
+    if(!window.confirm(`Remove "${o.title}"? Referrals already made keep their terms.`)) return;
+    await supabase.from("referral_offers").delete().eq("id",o.id); loadOffers();
+  }
+
+  const all=rows||[];
+  const mine=all.filter(r=>view==="received"?r.receiver_id===user.id:r.referrer_id===user.id);
+  const otherOf=(r)=>view==="received"?r.referrer:r.receiver;
+  const members=[...new Map(mine.map(r=>[otherOf(r)?.id,otherOf(r)?.name]).filter(([id])=>id)).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
+  const services=[...new Set(mine.map(r=>r.offer_title).filter(Boolean))].sort();
+  const yearStart=new Date(new Date().getFullYear(),0,1);
+  const since=period==="month"?new Date(new Date().getFullYear(),new Date().getMonth(),1):period==="3m"?new Date(Date.now()-90*86400000):period==="year"?yearStart:null;
+  const needle=q.trim().toLowerCase();
+  const filtered=mine.filter(r=>{
+    if(member&&otherOf(r)?.id!==member) return false;
+    if(service&&r.offer_title!==service) return false;
+    if(since&&new Date(r.created_at)<since) return false;
+    if(needle&&![r.customer_name,r.customer_company,r.customer_email,r.offer_title,otherOf(r)?.name,r.needs].some(v=>String(v||"").toLowerCase().includes(needle))) return false;
+    if(chip==="action") return !!refNeedsAction(r,user.id);
+    if(chip==="new") return r.stage==="referred";
+    if(chip==="progress") return ["contacted","qualified","proposal"].includes(r.stage);
+    if(chip==="won") return ["won","settled","fee_paid"].includes(r.stage);
+    return true;
+  });
+  const activeRows=filtered.filter(r=>!REF_DONE.has(r.stage));
+  const doneRows=filtered.filter(r=>REF_DONE.has(r.stage));
+  const sum=(list)=>list.reduce((t,r)=>t+(Number(r.fee_amount)||0),0);
+  const thisYear=(r)=>new Date(r.updated_at||r.created_at)>=yearStart;
+  const totals=view==="received"
+    ? [["Fees to pay",money(sum(mine.filter(r=>["won","settled"].includes(r.stage))))||"$0"],["Paid this year",money(sum(mine.filter(r=>["fee_paid","fee_received"].includes(r.stage)&&thisYear(r))))||"$0"],["Open deals",String(mine.filter(r=>!REF_DONE.has(r.stage)).length)]]
+    : [["Owed to you",money(sum(mine.filter(r=>["won","settled","fee_paid"].includes(r.stage))))||"$0"],["Received this year",money(sum(mine.filter(r=>r.stage==="fee_received"&&thisYear(r))))||"$0"],["Open deals",String(mine.filter(r=>!REF_DONE.has(r.stage)).length)]];
+  const actionCount=(v)=>all.filter(r=>(v==="received"?r.receiver_id===user.id:r.referrer_id===user.id)&&refNeedsAction(r,user.id)).length;
+
+  const row=(r)=>{
+    const act=refNeedsAction(r,user.id); const o=otherOf(r);
+    return (
+      <button key={r.id} type="button" onClick={()=>setOpen(r)} className="w-full flex items-center gap-3 py-3 text-left" style={{borderBottom:`1px solid ${BORDER}`}}>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {act&&<span className="w-2 h-2 rounded-full flex-shrink-0" style={{background:"#fbbf24"}} aria-label="Needs your action"/>}
+            <span className="text-white text-[15px] font-semibold truncate">{r.customer_name}</span>
+          </div>
+          <div className="text-white/50 text-xs truncate mt-0.5">{r.offer_title} · {view==="received"?"from":"to"} {o?.name||"member"}</div>
+          <div className="text-white/30 text-xs truncate mt-0.5">{act||`Updated ${timeAgo(r.updated_at||r.created_at)}`}</div>
+        </div>
+        <div className="flex flex-col items-end gap-1 flex-shrink-0">
+          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={refStageStyle(r.stage)}>{REF_STAGE_LABEL[r.stage]}</span>
+          {r.fee_amount!=null&&<span className="text-white/60 text-xs">{money(r.fee_amount)}</span>}
+        </div>
+      </button>
+    );
+  };
+  const tab=(id,label,badge)=>(
+    <button key={id} type="button" onClick={()=>setView(id)} className="relative flex-1 py-2 rounded-xl text-sm font-semibold"
+      style={view===id?{background:"#7c6fe0",color:"#fff"}:{color:"rgba(255,255,255,0.55)"}}>
+      {label}{badge>0&&<span className="ml-1.5 inline-flex min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold items-center justify-center" style={{background:"#f59e0b",color:"#1a1200"}}>{badge}</span>}
+    </button>
+  );
+  const selStyle={background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`,color:"rgba(255,255,255,0.7)",colorScheme:"dark",fontSize:"12px"};
+
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-1 p-1 rounded-2xl" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
+        {tab("received","Received",actionCount("received"))}{tab("sent","Sent",actionCount("sent"))}{tab("services","My services",0)}
+      </div>
+
+      {view==="services"&&(
+        <div className="space-y-4">
+          <div className="rounded-2xl p-4 flex items-start gap-3" style={{background:CARD_BG,border:`1px solid ${BORDER}`}}>
+            <div className="flex-1">
+              <div className="text-white font-semibold text-sm">Accept referrals</div>
+              <div className="text-white/45 text-xs mt-0.5">Connected members see a "Refer a customer" button on your profile.</div>
+            </div>
+            <Toggle on={accepts} onClick={toggleAccept} label="Accept referrals"/>
+          </div>
+          {accepts&&(
+            <>
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-white/55 text-xs font-semibold uppercase tracking-wider">Services</span>
+                  <button type="button" onClick={()=>setEditOffer({})} className="text-[#c4b5fd] text-sm font-semibold">+ Add</button>
+                </div>
+                {offers.length===0
+                  ? <button type="button" onClick={()=>setEditOffer({})} className="w-full rounded-2xl p-4 text-left" style={{background:CARD_BG,border:`1px dashed rgba(255,255,255,0.15)`}}>
+                      <div className="text-white/80 text-sm">Add what people can refer to you</div>
+                      <div className="text-white/40 text-xs mt-0.5">Set a percentage, a fixed fee, or "by agreement". Without a service, referrals come in as general referrals.</div>
+                    </button>
+                  : <div className="rounded-2xl overflow-hidden" style={{background:CARD_BG,border:`1px solid ${BORDER}`}}>
+                      {offers.map((o,i)=>(
+                        <div key={o.id} className="flex items-center gap-3 px-4 py-3" style={i<offers.length-1?{borderBottom:`1px solid ${BORDER}`}:{}}>
+                          <button type="button" onClick={()=>setEditOffer(o)} className="flex-1 min-w-0 text-left">
+                            <div className="text-white text-sm font-semibold truncate" style={{opacity:o.active?1:0.45}}>{o.title}</div>
+                            <div className="text-white/45 text-xs truncate">{feeText(o.fee_type,o.fee_value)}{o.active?"":" · hidden"}</div>
+                          </button>
+                          <Toggle on={o.active} onClick={()=>toggleOffer(o)} label="Show this service"/>
+                          <button type="button" onClick={()=>deleteOffer(o)} className="text-white/30 text-xs px-1" aria-label="Remove service">✕</button>
+                        </div>
+                      ))}
+                    </div>}
+              </div>
+              <div>
+                <div className="text-white/55 text-xs font-semibold uppercase tracking-wider mb-2">Your terms (optional)</div>
+                <textarea value={terms} onChange={e=>setTerms(e.target.value)} onBlur={saveTerms} rows={3} placeholder="e.g. Fee paid within 14 days of the customer's first payment" className={fieldCls} style={fieldStyle}/>
+                <div className="text-white/30 text-xs mt-1">Shown to members when they refer someone. Saves automatically.</div>
+              </div>
+            </>
+          )}
+          <div className="text-white/35 text-xs leading-relaxed px-1">ABAA records referrals and fees between members; it doesn't take or hold payments. Pay each other directly, then mark the fee as paid and received here.</div>
+        </div>
+      )}
+
+      {view!=="services"&&(
+        <>
+          <div className="grid grid-cols-3 gap-2">
+            {totals.map(([l,v])=>(
+              <div key={l} className="rounded-2xl p-3" style={{background:CARD_BG,border:`1px solid ${BORDER}`}}>
+                <div className="text-white/40 text-[10px] leading-tight">{l}</div>
+                <div className="text-white text-base font-bold mt-1 truncate">{v}</div>
+              </div>
+            ))}
+          </div>
+          {rows===null ? <div className="text-white/35 text-sm text-center py-8">Loading…</div>
+          : mine.length===0 ? (
+            <div className="text-center py-10 px-4">
+              <div className="text-white/75 text-sm">{view==="received"?"No referrals yet":"You haven't referred anyone yet"}</div>
+              <div className="text-white/40 text-xs mt-1 leading-relaxed">{view==="received"
+                ?(accepts?"When a connected member refers a customer to you, it appears here.":"Turn on referrals under My services so connections can refer customers to you.")
+                :"Open a connection's profile in Network and tap “Refer a customer”."}</div>
+              {view==="received"&&!accepts&&<button type="button" onClick={()=>setView("services")} className="mt-3 text-[#c4b5fd] text-sm font-semibold">Set up referrals ›</button>}
+            </div>
+          ) : (
+            <>
+              <SearchBar value={q} onChange={setQ} placeholder="Search customer, member or service"/>
+              <div className="flex gap-2 overflow-x-auto pb-1" style={{scrollbarWidth:"none"}}>
+                <Pill active={chip==="active"} onClick={()=>setChip("active")}>All</Pill>
+                <Pill dot="#fbbf24" active={chip==="action"} onClick={()=>setChip("action")}>Needs action</Pill>
+                <Pill active={chip==="new"} onClick={()=>setChip("new")}>New</Pill>
+                <Pill active={chip==="progress"} onClick={()=>setChip("progress")}>In progress</Pill>
+                <Pill active={chip==="won"} onClick={()=>setChip("won")}>Won</Pill>
+                <select value={period} onChange={e=>setPeriod(e.target.value)} aria-label="Date" className="flex-shrink-0 rounded-full pl-3 pr-1 py-1 focus:outline-none" style={{...selStyle,background:period?"#7c6fe0":selStyle.background,color:period?"#fff":selStyle.color}}>
+                  <option value="">Any time</option><option value="month">This month</option><option value="3m">3 months</option><option value="year">This year</option>
+                </select>
+              </div>
+              <div className="flex gap-2">
+                <select value={member} onChange={e=>setMember(e.target.value)} aria-label="Member" className="flex-1 min-w-0 rounded-full pl-3 pr-1 py-2 focus:outline-none" style={selStyle}>
+                  <option value="">All members</option>{members.map(([id,n])=><option key={id} value={id}>{n}</option>)}
+                </select>
+                <select value={service} onChange={e=>setService(e.target.value)} aria-label="Service" className="flex-1 min-w-0 rounded-full pl-3 pr-1 py-2 focus:outline-none" style={selStyle}>
+                  <option value="">All services</option>{services.map(s=><option key={s} value={s}>{s}</option>)}
+                </select>
+
+              </div>
+              <div>
+                {activeRows.length===0&&<div className="text-white/35 text-sm text-center py-6">{chip==="action"?"Nothing needs your action 🎉":"No open referrals match"}</div>}
+                {activeRows.map(row)}
+              </div>
+              {doneRows.length>0&&(
+                <div>
+                  <button type="button" onClick={()=>setDoneOpen(o=>!o)} className="w-full flex items-center justify-between py-2.5 px-4 rounded-xl" style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${BORDER}`}}>
+                    <span className="text-white/60 text-sm">Completed & lost ({doneRows.length})</span>
+                    <span className="text-white/40 text-sm">{doneOpen?"Hide":"Show"}</span>
+                  </button>
+                  {doneOpen&&<div className="mt-1" style={{opacity:0.75}}>{doneRows.map(row)}</div>}
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      <AnimatePresence>
+        {open&&<ReferralSheet key={open.id} referral={open} user={user} showToast={showToast} onClose={()=>setOpen(null)}
+          onChanged={(u)=>setRows(rs=>u._deleted?(rs||[]).filter(x=>x.id!==u.id):(rs||[]).map(x=>x.id===u.id?u:x))}/>}
+        {editOffer&&<ReferralOfferSheet key="offer" offer={editOffer.id?editOffer:null} user={user} showToast={showToast} onClose={()=>setEditOffer(null)} onSaved={loadOffers}/>}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin, onGoTab, referralBadge=0 }) {
   const [form, setForm] = useState({name:"",bio:"",experience:"",location:"",skills:[],mobile:"",role:"",project_name:"",project_pitch:"",project_industry:"",linkedin_url:"",website_url:"",whatsapp:"",roles_needed:[],business_name:"",wechat:"",headline:"",availability:"",project_stage:"",project_website:"",team_size:"",funding_status:"",brand_color:"#7c6fe0",cover_url:"",qr_logo_url:"",links:{},businesses:[],booking_enabled:false,booking_duration:30,booking_hours:null});
   const [newSkill, setNewSkill] = useState("");
   const [saving, setSaving] = useState(false);
@@ -6450,7 +7129,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
   const [autoSaved, setAutoSaved] = useState(false);
   const avatarInputRef = useRef();
   // Which page of the Me tab is open (null = the menu). Booking emails open Bookings directly.
-  const [page, setPage] = useState(()=>{ try{ return new URLSearchParams(window.location.search).get("bookings")?"bookings":null; }catch(e){ return null; } });
+  const [page, setPage] = useState(()=>{ try{ const sp=new URLSearchParams(window.location.search); return sp.get("referrals")?"referrals":sp.get("bookings")?"bookings":null; }catch(e){ return null; } });
   useEffect(()=>{ try{ window.scrollTo({top:0}); }catch(e){} },[page]);
 
   useEffect(()=>{
@@ -6527,7 +7206,7 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
   const strengthPct=Math.round(checksNow.filter(c=>c[1]).length/checksNow.length*100);
   const cardUrl=`${window.location.origin}${window.location.pathname}?card=${user.id}`;
   const PAGES={
-    edit:"Edit profile", card:"Digital card", contacts:"Contacts", bookings:"Bookings & mentoring",
+    edit:"Edit profile", card:"Digital card", contacts:"Contacts", referrals:"Referrals", bookings:"Bookings & mentoring",
     visibility:"Visibility", notifications:"Notifications", language:"Language", app:"Get the app",
   };
   const Row=({icon,title,sub,onClick,right,last})=>(
@@ -6601,6 +7280,8 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
           right={strengthPct<100?<span className="text-[11px] font-semibold px-2 py-0.5 rounded-full mr-1" style={{background:"rgba(245,158,11,0.15)",color:"#fbbf24"}}>{strengthPct}%</span>:null}/>
         <Row icon="card" title="Digital card" sub="QR code, colour, links, businesses" onClick={()=>setPage("card")}/>
         <Row icon="users" title="Contacts" sub="Scan cards and see who you've met" onClick={()=>setPage("contacts")}/>
+        <Row icon="handshake" title="Referrals" sub={profile?.accepts_referrals?"Refer customers and track fees":"Refer customers to each other and track fees"} onClick={()=>setPage("referrals")}
+          right={referralBadge>0?<span className="text-[11px] font-bold min-w-[20px] h-5 px-1.5 rounded-full mr-1 flex items-center justify-center" style={{background:"#f59e0b",color:"#1a1200"}}>{referralBadge}</span>:null}/>
         <Row icon="calendar" title="Bookings & mentoring" sub={form.booking_enabled?"Your booking page is on":"Let people book time with you"} onClick={()=>setPage("bookings")}/>
         <Row icon="eye" title="Visibility" sub="What you're open to · public directory" onClick={()=>setPage("visibility")} last/>
       </Group>
@@ -6953,6 +7634,8 @@ function ProfileTab({ user, profile, setProfile, showToast, isApproved, isAdmin,
       {/* Contacts captured from your card */}
       <CardContacts user={user}/>
       </>)}
+
+      {page==="referrals"&&<ReferralsPage user={user} profile={profile} setProfile={setProfile} showToast={showToast}/>}
 
       {page==="bookings"&&(<>
       {/* Mentor office hours — uses the booking calendar below */}
@@ -7948,7 +8631,7 @@ export default function App() {
     // Deep-link from booking emails: ?bookings=1 opens the Profile tab (where bookings live)
     try {
       const sp=new URLSearchParams(window.location.search);
-      if(sp.get("bookings")) return "profile";
+      if(sp.get("bookings")||sp.get("referrals")) return "profile";
       if(sp.get("connect")) return "matching";
     } catch(e){}
     return "events";
@@ -8008,7 +8691,7 @@ export default function App() {
       // Fast path: one database call (my_badge_counts). Falls back to the old method if unavailable.
       try {
         const {data,error}=await supabase.rpc("my_badge_counts");
-        if(!error&&data){ if(!cancelled) setNotif({partner:data.partner||0,project:data.project||0,events:data.events||0,messages:data.messages||0,bookings:data.bookings||0}); return; }
+        if(!error&&data){ if(!cancelled) setNotif({partner:data.partner||0,project:data.project||0,events:data.events||0,messages:data.messages||0,bookings:data.bookings||0,referrals:data.referrals||0}); return; }
       } catch(e){}
       try {
         // Incoming partner requests awaiting MY response (not ones I sent to myself)
@@ -8036,7 +8719,7 @@ export default function App() {
     }
     loadNotif();
     const stop=startLive(`badges-${uid}`,
-      [{table:"match_requests"},{table:"messages"},{table:"bookings",filter:`host_id=eq.${uid}`},{table:"project_requests",filter:`owner_id=eq.${uid}`},{table:"event_attendees"}],
+      [{table:"match_requests"},{table:"messages"},{table:"referrals"},{table:"bookings",filter:`host_id=eq.${uid}`},{table:"project_requests",filter:`owner_id=eq.${uid}`},{table:"event_attendees"}],
       loadNotif,{fast:15000,slow:45000});
     return ()=>{ cancelled=true; stop(); };
   },[session]);
@@ -8172,6 +8855,7 @@ export default function App() {
     if(id==="matching") return notif.partner;
     if(id==="community") return notif.project;
     if(id==="events") return notif.events;
+    if(id==="profile") return (notif.referrals||0)+(notif.bookings||0);
     return 0;
   };
 
@@ -8195,9 +8879,9 @@ export default function App() {
             <button onClick={()=>setShowNotifs(true)} className="relative w-9 h-9 rounded-xl flex items-center justify-center transition-colors"
               style={{background:"rgba(255,255,255,0.05)",border:`1px solid ${BORDER}`}}>
               <span className="text-sm"><Ic e="🔔"/></span>
-              {(notif.partner+notif.project+notif.events+notif.messages+notif.bookings)>0&&(
+              {(notif.partner+notif.project+notif.events+notif.messages+notif.bookings+(notif.referrals||0))>0&&(
                 <span className="abaa-pulse absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center text-[9px] font-bold text-white" style={{background:"#ef4444"}}>
-                  {Math.min(9,notif.partner+notif.project+notif.events+notif.messages+notif.bookings)}{(notif.partner+notif.project+notif.events+notif.messages+notif.bookings)>9?"+":""}
+                  {Math.min(9,notif.partner+notif.project+notif.events+notif.messages+notif.bookings+(notif.referrals||0))}{(notif.partner+notif.project+notif.events+notif.messages+notif.bookings+(notif.referrals||0))>9?"+":""}
                 </span>
               )}
             </button>
@@ -8259,7 +8943,7 @@ export default function App() {
           ):tab==="matching"?<MatchTab key="m" user={user} profile={effectiveProfile} isApproved={isApproved} showToast={showToast} requireAuth={requireAuth} isAdmin={isAdmin} isViewAs={!!viewAs} connectId={connectId} onGoTab={setTab}/>
           :tab==="events"?<EventsTab key="e" user={user} profile={effectiveProfile} isApproved={isApproved} showToast={showToast} requireAuth={requireAuth} isAdmin={isAdmin} isViewAs={!!viewAs}/>
           :(tab==="community"||tab==="projects")?<CommunityTab key="co" user={user} profile={effectiveProfile} isApproved={isApproved} showToast={showToast} requireAuth={requireAuth} isAdmin={isAdmin} isViewAs={!!viewAs} onGoTab={setTab} projectBadge={viewAs?0:notif.project} forceSection={tab==="projects"?"projects":undefined}/>
-          :tab==="profile"?<ProfileTab key="p" user={user} profile={effectiveProfile} setProfile={setEffectiveProfile} showToast={showToast} isApproved={isApproved} isAdmin={realIsAdmin&&!viewAs} onGoTab={setTab}/>
+          :tab==="profile"?<ProfileTab key="p" referralBadge={viewAs?0:(notif.referrals||0)} user={user} profile={effectiveProfile} setProfile={setEffectiveProfile} showToast={showToast} isApproved={isApproved} isAdmin={realIsAdmin&&!viewAs} onGoTab={setTab}/>
           :tab==="manage"&&realIsAdmin&&!viewAs?<ManageTab key="a" showToast={showToast} onBack={()=>setTab("profile")} onViewAs={(u)=>{setViewAs(u);setTab("profile");showToast(`Now viewing as ${u.name||u.email}`);}}/>
           :null}
         </AnimatePresence>
